@@ -1,0 +1,24 @@
+# Render deployment — https://render.com
+# 1. Push to GitHub
+# 2. New Web Service → Connect repo
+# 3. Render reads this file automatically
+
+services:
+  - type: web
+    name: atsp-arabic-stego
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 run.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        fromPort: 10000
+      - key: NO_BROWSER
+        value: "1"
+    disk:
+      name: atsp-data
+      mountPath: /root/.atsp
+      sizeGB: 1
+    healthCheckPath: /manifest.json
+    autoDeploy: true

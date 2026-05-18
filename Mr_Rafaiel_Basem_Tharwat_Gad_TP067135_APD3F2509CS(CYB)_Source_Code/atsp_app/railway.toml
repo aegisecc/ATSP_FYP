@@ -1,0 +1,18 @@
+# Railway deployment — https://railway.app
+# 1. Push to GitHub
+# 2. New Project → Deploy from GitHub repo → select this repo
+# 3. Railway auto-detects Python and installs requirements.txt
+# 4. Add volume: Settings → Volumes → Mount at /root/.atsp
+# Done — you get a public HTTPS URL
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "python3 run.py"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+
+[variables]
+HOST = "0.0.0.0"
+NO_BROWSER = "1"

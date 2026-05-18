@@ -1,0 +1,98 @@
+[2026-04-30 20:32:59] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-04-30 20:32:59] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-04-30 20:33:08] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-04-30 20:33:51] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-04-30 20:33:51] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-04-30 20:33:52] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-04-30 20:34:54] [32mINFO    [0m atsp.auth            | User logged in: rafaielstudies@gmail.com
+[2026-05-12 14:14:19] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-12 14:14:19] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-12 14:14:22] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-12 14:14:36] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-12 14:14:36] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-12 14:14:37] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-12 14:16:03] [32mINFO    [0m atsp.auth            | User logged in: Rafaielstudies@gmail.com
+[2026-05-12 14:16:05] [32mINFO    [0m atsp.auth            | User logged in: Rafaielstudies@gmail.com
+[2026-05-12 14:16:35] [32mINFO    [0m atsp.server          | Analysis request — total=66 chars, arabic=56 chars, utf8_bytes=122
+[2026-05-12 14:16:35] [32mINFO    [0m atsp.server          |   ENGINE Kashida Embedding      score=1.000 count=8    8 Kashida (16.67% vs 0.3% baseline)
+[2026-05-12 14:16:35] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=0.880 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-12 14:16:35] [33mWARNING [0m atsp.server          |   THREAT INTEL MATCH: KASHIDA-BINARY-V1 [HIGH] — Kashida gap-encoding pattern (8 chars)
+[2026-05-12 14:16:35] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=b2b8477b score=0.2856 verdict=LOW      anomalies=8    payloads=0 dur=216.4ms
+[2026-05-12 14:16:35] [32mINFO    [0m atsp.server          | Local forensic AI applied for b2b8477b
+[2026-05-13 14:56:30] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-13 14:56:30] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-13 14:56:33] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-13 14:56:45] [32mINFO    [0m atsp.auth            | User logged in: rafaielstudies@gmail.com
+[2026-05-13 14:56:49] [32mINFO    [0m atsp.server          | Analysis request — total=66 chars, arabic=56 chars, utf8_bytes=122
+[2026-05-13 14:56:49] [32mINFO    [0m atsp.server          |   ENGINE Kashida Embedding      score=1.000 count=8    8 Kashida (16.67% vs 0.3% baseline)
+[2026-05-13 14:56:49] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=0.880 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-13 14:56:49] [33mWARNING [0m atsp.server          |   THREAT INTEL MATCH: KASHIDA-BINARY-V1 [HIGH] — Kashida gap-encoding pattern (8 chars)
+[2026-05-13 14:56:49] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=6a5b37b5 score=0.2856 verdict=LOW      anomalies=8    payloads=0 dur=81.3ms
+[2026-05-13 14:56:50] [32mINFO    [0m atsp.server          | Local forensic AI applied for 6a5b37b5
+[2026-05-17 15:17:46] [32mINFO    [0m atsp                 | ATSP logging ready — dir: C:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:17:46] [32mINFO    [0m atsp                 | ATSP v3 starting — host=0.0.0.0 port=7890 debug=False
+[2026-05-17 15:17:48] [32mINFO    [0m atsp.server          | ATSP v2 server at http://0.0.0.0:7890
+[2026-05-17 15:34:22] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:34:22] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-17 15:34:23] [32mINFO    [0m atsp.auth            | New user: test@atsp.ai name='Demo Analyst' id=fcd486a7-3b7f-4602-869d-904550873545
+[2026-05-17 15:34:24] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-17 15:34:52] [32mINFO    [0m atsp.auth            | ADMIN created: rafaielstudies@gmail.com name='Rafaiel Basem' id=93e9f0b7-4773-48cd-9f2b-686102019d91
+[2026-05-17 15:35:01] [32mINFO    [0m atsp                 | ATSP v3 shutdown
+[2026-05-17 15:36:44] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:36:44] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-17 15:36:44] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-17 15:37:08] [32mINFO    [0m atsp.server          | Analysis request — total=104 chars, arabic=85 chars, utf8_bytes=189
+[2026-05-17 15:37:08] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=1.000 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-17 15:37:08] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=19589633 score=0.1200 verdict=LOW      anomalies=2    payloads=0 dur=89.4ms
+[2026-05-17 15:37:08] [32mINFO    [0m atsp.server          | Local forensic AI applied for 19589633
+[2026-05-17 15:37:10] [32mINFO    [0m atsp.server          | Analysis request — total=66 chars, arabic=56 chars, utf8_bytes=122
+[2026-05-17 15:37:11] [32mINFO    [0m atsp.server          |   ENGINE Kashida Embedding      score=1.000 count=8    8 Kashida (16.67% vs 0.3% baseline)
+[2026-05-17 15:37:11] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=0.880 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-17 15:37:11] [33mWARNING [0m atsp.server          |   THREAT INTEL MATCH: KASHIDA-BINARY-V1 [HIGH] — Kashida gap-encoding pattern (8 chars)
+[2026-05-17 15:37:11] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=149c4e40 score=0.2856 verdict=LOW      anomalies=8    payloads=0 dur=186.8ms
+[2026-05-17 15:37:11] [32mINFO    [0m atsp.server          | Local forensic AI applied for 149c4e40
+[2026-05-17 15:37:16] [32mINFO    [0m atsp.server          | Analysis request — total=38 chars, arabic=24 chars, utf8_bytes=80
+[2026-05-17 15:37:16] [32mINFO    [0m atsp.server          |   ENGINE Zero-Width Characters  score=1.000 count=9    9 hidden char(s): ZWNJ, Zero Width Space, ZWJ
+[2026-05-17 15:37:16] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=ee9ac2fc score=0.2600 verdict=LOW      anomalies=9    payloads=0 dur=66.2ms
+[2026-05-17 15:37:16] [32mINFO    [0m atsp.server          | Local forensic AI applied for ee9ac2fc
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          | Analysis request — total=55 chars, arabic=43 chars, utf8_bytes=110
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          |   ENGINE Zero-Width Characters  score=1.000 count=6    6 hidden char(s): ZWJ, Zero Width Space, ZWNJ, LTR Mark, RTL Mark
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          |   ENGINE Kashida Embedding      score=1.000 count=6    6 Kashida (16.22% vs 0.3% baseline)
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=0.880 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-17 15:37:24] [33mWARNING [0m atsp.server          |   THREAT INTEL MATCH: MULTILAYER-ARABIC [CRITICAL] — Multi-channel ZWJ+Kashida encoding; Multi-channel ZWJ+Diacritics encoding
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=1a26054b score=0.5456 verdict=MEDIUM   anomalies=12   payloads=0 dur=98.1ms
+[2026-05-17 15:37:24] [32mINFO    [0m atsp.server          | Local forensic AI applied for 1a26054b
+[2026-05-17 15:39:14] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:39:14] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-17 15:39:14] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-17 15:39:36] [32mINFO    [0m atsp.auth            | User logged in: rafaielstudies@gmail.com
+[2026-05-17 15:41:16] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:41:16] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-17 15:41:17] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-17 15:41:27] [32mINFO    [0m atsp                 | ATSP v3 shutdown
+[2026-05-17 15:46:15] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-17 15:46:15] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-17 15:46:15] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890
+[2026-05-17 15:46:36] [32mINFO    [0m atsp.server          | 2FA setup: rafaielstudies@gmail.com
+[2026-05-17 15:48:07] [32mINFO    [0m atsp.server          | Data exported by rafaielstudies@gmail.com
+[2026-05-17 15:51:38] [32mINFO    [0m atsp.auth            | User logged out: rafaielstudies@gmail.com
+[2026-05-17 15:51:55] [32mINFO    [0m atsp.auth            | New user: user@gmail.com name='user' id=a39fbe72-05ea-4204-8ba9-49073bba925d
+[2026-05-17 15:52:22] [32mINFO    [0m atsp.auth            | User logged out: user@gmail.com
+[2026-05-17 15:52:34] [32mINFO    [0m atsp.auth            | User logged in: rafaielstudies@gmail.com
+[2026-05-17 15:56:04] [32mINFO    [0m atsp.server          | Analysis request — total=38 chars, arabic=24 chars, utf8_bytes=80
+[2026-05-17 15:56:04] [32mINFO    [0m atsp.server          |   ENGINE Zero-Width Characters  score=1.000 count=9    9 hidden char(s): ZWJ, ZWNJ, Zero Width Space
+[2026-05-17 15:56:04] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=0e50a6c1 score=0.2600 verdict=LOW      anomalies=9    payloads=0 dur=87.5ms
+[2026-05-17 15:56:04] [32mINFO    [0m atsp.server          | Local forensic AI applied for 0e50a6c1
+[2026-05-17 15:56:06] [32mINFO    [0m atsp.server          | Analysis request — total=55 chars, arabic=43 chars, utf8_bytes=110
+[2026-05-17 15:56:07] [32mINFO    [0m atsp.server          |   ENGINE Zero-Width Characters  score=1.000 count=6    6 hidden char(s): LTR Mark, Zero Width Space, ZWNJ, ZWJ, RTL Mark
+[2026-05-17 15:56:07] [32mINFO    [0m atsp.server          |   ENGINE Kashida Embedding      score=1.000 count=6    6 Kashida (16.22% vs 0.3% baseline)
+[2026-05-17 15:56:07] [32mINFO    [0m atsp.server          |   ENGINE Diacritics Frequency   score=0.880 count=9    9 anomalous: Fatha, Damma, Kasra, Shadda, Sukun, Maddah, Hamza-Up, Hamza-Dn, Sup Alef
+[2026-05-17 15:56:07] [33mWARNING [0m atsp.server          |   THREAT INTEL MATCH: MULTILAYER-ARABIC [CRITICAL] — Multi-channel ZWJ+Kashida encoding; Multi-channel ZWJ+Diacritics encoding
+[2026-05-17 15:56:07] [32mINFO    [0m atsp.server          | Analysis COMPLETE — id=095b13d7 score=0.5456 verdict=MEDIUM   anomalies=12   payloads=0 dur=89.2ms
+[2026-05-17 15:56:07] [32mINFO    [0m atsp.server          | Local forensic AI applied for 095b13d7
+[2026-05-17 15:56:11] [32mINFO    [0m atsp.alerts          | Alert sent to rafaielstudies@gmail.com for analysis 095b13d7
+[2026-05-17 15:59:39] [32mINFO    [0m atsp.auth            | User logged out: rafaielstudies@gmail.com
+[2026-05-17 16:00:00] [32mINFO    [0m atsp.auth            | User logged in: rafaielstudies@gmail.com
+[2026-05-18 10:13:28] [32mINFO    [0m atsp                 | ATSP logging ready — dir: c:\Users\dafla\OneDrive\Documents\UNI'\FYP\ATSP_v3_Public_Final\atsp_app\logs
+[2026-05-18 10:13:28] [32mINFO    [0m atsp                 | ATSP v3 starting — host=127.0.0.1 port=7890 debug=False
+[2026-05-18 10:13:34] [32mINFO    [0m atsp.server          | ATSP v2 server at http://127.0.0.1:7890

@@ -1,0 +1,32 @@
+# Fly.io deployment — https://fly.io
+# 1. Install flyctl:  curl -L https://fly.io/install.sh | sh
+# 2. Login:           fly auth login
+# 3. Deploy:          fly launch  (in this folder)
+# 4. Add volume:      fly volumes create atsp_data --size 1
+# 5. Then deploy:     fly deploy
+
+app = "atsp-arabic-stego"
+primary_region = "lhr"  # London — change to closest: iad=Virginia, sin=Singapore, etc.
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 7890
+  force_https   = true
+  auto_stop_machines  = false
+  auto_start_machines = true
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus     = 1
+  memory   = "512mb"
+
+[mounts]
+  source      = "atsp_data"
+  destination = "/root/.atsp"
+
+[env]
+  HOST       = "0.0.0.0"
+  PORT       = "7890"
+  NO_BROWSER = "1"
