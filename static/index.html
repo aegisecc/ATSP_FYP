@@ -787,7 +787,9 @@ async function apiCall(method, path, body=null) {
   if (SESSION) opts.headers["Authorization"] = "Bearer " + SESSION.token;
   if (body)    opts.body = JSON.stringify(body);
   const r = await fetch(API + path, opts);
-  if (r.status === 401) { doLogout(); return null; }
+  // 401 with a live session = expired token -> log out. Without a session
+  // (login form) it is just "wrong credentials" and must reach the caller.
+  if (r.status === 401 && SESSION) { doLogout(); return null; }
   return r.json().catch(() => null);
 }
 
@@ -813,9 +815,17 @@ async function submitAuth() {
   const path = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
   const body = {email, password: pw};
   if (authMode === "register") body.name = name;
-  const r = await apiCall("POST", path, body);
+  let r = await apiCall("POST", path, body);
   if (!r) return;
   if (r.error) { showErr("auth-err", r.error); return; }
+  if (r.requires_2fa) {
+    // Second factor: the password step only yields a short-lived challenge.
+    const code = prompt("Enter the 6-digit code from your authenticator app:");
+    if (!code) { showErr("auth-err", "2FA code required to sign in."); return; }
+    r = await apiCall("POST", "/api/auth/2fa/verify", {challenge: r.challenge, code: code.trim()});
+    if (!r) return;
+    if (r.error) { showErr("auth-err", r.error); return; }
+  }
   SESSION = r.user;
   localStorage.setItem("atsp_session", JSON.stringify(r.user));
   bootApp();
@@ -1199,7 +1209,7 @@ function renderAnnotated(text, anomalies) {
     const col = SEV_COL[sev];
     const cp  = ch.codePointAt(0);
     const inner = INV_CPS.has(cp) ? `<span style="font-size:7px;font-family:var(--mono);vertical-align:super;background:${col}44;padding:0 2px;border-radius:2px">⊗</span>` : escHtml(ch);
-    const tip = anoms.map(a=>`<div style="color:${SEV_COL[(a.sev||a.severity)||"LOW"]}">[${a.sev||a.severity}] ${a.name} · U+${(a.cp||a.codepoint||0).toString(16).toUpperCase().padStart(4,"0")}</div>`).join("");
+    const tip = anoms.map(a=>`<div style="color:${SEV_COL[(a.sev||a.severity)||"LOW"]}">[${escHtml(a.sev||a.severity)}] ${escHtml(a.name||"")} · U+${(a.cp||a.codepoint||0).toString(16).toUpperCase().padStart(4,"0")}</div>`).join("");
     html += `<span class="anno-char"><span class="anno-highlight" style="background:${col}28;color:${col};border-bottom-color:${col}">${inner}</span><span class="anno-tooltip" style="border:1px solid ${col}">${tip}</span></span>`;
   });
   el.innerHTML = html + "</div>";
@@ -1487,6 +1497,9 @@ function toggleLang() { setLang(document.getElementById("lang-en-btn").classList
 // UTILS
 // ════════════════════════════════════════════════
 function escHtml(s) { const d=document.createElement("div"); d.textContent=s||""; return d.innerHTML; }
+// For attribute values: escHtml leaves quotes alone, which lets a crafted
+// value (e.g. a shared case name) break out of an attribute.
+function escAttr(s) { return String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function showErr(id,msg) { const e=document.getElementById(id); e.textContent=msg; e.classList.remove("hidden"); }
 function hideErr(id) { document.getElementById(id).classList.add("hidden"); }
 </script>
@@ -1789,8 +1802,10 @@ async function setup2FA() {
 }
 async function verify2FA() {
   const code = document.getElementById("2fa-verify-code").value.trim();
-  const r = await apiCall("POST", "/api/auth/2fa/verify", {user_id: SESSION.id, code});
+  const r = await apiCall("POST", "/api/auth/2fa/verify", {code});
   if (!r || r.error) { alert(r?.error || "Invalid code"); return; }
+  SESSION.totp_enabled = true;
+  localStorage.setItem("atsp_session", JSON.stringify(SESSION));
   document.getElementById("2fa-status").textContent = "✓ Enabled";
   document.getElementById("2fa-status").style.color = "var(--ok)";
   document.getElementById("2fa-qr-wrap").classList.add("hidden");
@@ -1802,6 +1817,8 @@ async function disable2FA() {
   if (!code) return;
   const r = await apiCall("POST", "/api/auth/2fa/disable", {code});
   if (!r || r.error) { alert(r?.error || "Invalid code"); return; }
+  SESSION.totp_enabled = false;
+  localStorage.setItem("atsp_session", JSON.stringify(SESSION));
   document.getElementById("2fa-status").textContent = "Not configured";
   document.getElementById("2fa-status").style.color = "var(--t2)";
   document.getElementById("btn-2fa-setup").classList.remove("hidden");
@@ -2085,7 +2102,7 @@ async function loadCases() {
   const cases = (r||{}).cases||[];
   const el = document.getElementById("cases-list");
   if (!cases.length) { el.innerHTML='<div class="empty-state">No cases yet — create one to start collaborating</div>'; return; }
-  el.innerHTML = cases.map(c => `<div class="card" style="margin-bottom:8px;padding:12px 14px;cursor:pointer" onclick="openCase('${c.id}','${escHtml(c.name||"")}')">
+  el.innerHTML = cases.map(c => `<div class="card" style="margin-bottom:8px;padding:12px 14px;cursor:pointer" data-id="${escAttr(c.id)}" data-name="${escAttr(c.name||"")}" onclick="openCase(this.dataset.id, this.dataset.name)">
     <div style="display:flex;align-items:center;gap:10px">
       <span style="font-size:18px;color:var(--ac)">◫</span>
       <div style="flex:1">

@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import secrets
 import re
+import threading
+import time
 from typing import Optional, Tuple
 from app.database import (
     create_user, get_user_by_email, create_session,
@@ -111,14 +113,63 @@ def login(email: str, password: str, ip: str = None) -> Tuple[bool, str, Optiona
         log.warning("Login failed — wrong password: %s", email, extra={"ip": ip, "user_id": user["id"]})
         return False, "Invalid email or password.", None
 
-    token = create_session(user["id"], ip)
+    if user.get("totp_enabled"):
+        # Password alone must NOT yield a session: hand out a short-lived,
+        # single-purpose challenge that only /api/auth/2fa/verify accepts.
+        challenge = _new_challenge(user["id"])
+        log.info("Password OK, 2FA pending: %s", email, extra={"ip": ip, "user_id": user["id"]})
+        return True, "2FA code required.", {"requires_2fa": True, "challenge": challenge}
+
+    return True, "Login successful.", _session_payload(user, create_session(user["id"], ip), email, ip)
+
+
+def _session_payload(user: dict, token: str, email: str, ip: str) -> dict:
     log.info("User logged in: %s", email, extra={"ip": ip, "user_id": user["id"]})
-    return True, "Login successful.", {
+    return {
         "id": user["id"], "user_id": user["id"],
         "email": user["email"], "name": user["name"],
         "role": user["role"], "lang": user.get("lang","en"),
-        "theme": user.get("theme","dark"), "token": token
+        "theme": user.get("theme","dark"), "token": token,
+        "totp_enabled": bool(user.get("totp_enabled")),
     }
+
+
+# ── 2FA LOGIN CHALLENGES ─────────────────────────────────────
+CHALLENGE_TTL      = 300   # seconds
+CHALLENGE_ATTEMPTS = 5
+_challenges: dict = {}
+_ch_lock = threading.Lock()
+
+
+def _new_challenge(user_id: str) -> str:
+    now = time.time()
+    tok = secrets.token_urlsafe(32)
+    with _ch_lock:
+        for k in [k for k, v in _challenges.items() if v["exp"] < now]:
+            del _challenges[k]
+        _challenges[tok] = {"user_id": user_id, "exp": now + CHALLENGE_TTL, "tries": 0}
+    return tok
+
+
+def complete_2fa_login(challenge: str, code: str, ip: str = None) -> Tuple[bool, str, Optional[dict]]:
+    from app.totp import verify_totp
+    with _ch_lock:
+        ch = _challenges.get(challenge or "")
+        if not ch or ch["exp"] < time.time():
+            _challenges.pop(challenge or "", None)
+            return False, "Login challenge expired. Sign in again.", None
+        ch["tries"] += 1
+        if ch["tries"] > CHALLENGE_ATTEMPTS:
+            del _challenges[challenge]
+            log.warning("2FA challenge locked after too many attempts", extra={"ip": ip, "user_id": ch["user_id"]})
+            return False, "Too many invalid codes. Sign in again.", None
+    user = get_user_by_id(ch["user_id"])
+    if not user or not user.get("totp_enabled") or not verify_totp(user.get("totp_secret") or "", code):
+        log.warning("2FA code rejected", extra={"ip": ip, "user_id": ch["user_id"]})
+        return False, "Invalid 2FA code. Try again.", None
+    with _ch_lock:
+        _challenges.pop(challenge, None)
+    return True, "Login successful.", _session_payload(user, create_session(user["id"], ip), user["email"], ip)
 
 
 def logout(token: str, ip: str = None):

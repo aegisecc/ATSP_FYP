@@ -26,11 +26,13 @@ EXPOSE 7890
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:${PORT:-7890}/manifest.json')"
+    CMD python3 -c "import os,urllib.request; urllib.request.urlopen('http://localhost:%s/health' % os.environ.get('PORT','7890'))"
 
 # Run
 ENV HOST=0.0.0.0
 ENV PORT=7890
 ENV NO_BROWSER=1
+# Hosted behind Railway/Render/Fly proxies: take the client IP from X-Forwarded-For
+ENV ATSP_TRUST_PROXY=1
 
 CMD ["python3", "run.py"]

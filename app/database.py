@@ -11,6 +11,7 @@ Design:
   - Automatic backups           → ~/.atsp/backups/ (keeps 14)
   - idempotent migrate_db()
 """
+import os
 import sqlite3
 import threading
 import json
@@ -20,10 +21,10 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 
 # ── PATHS ─────────────────────────────────────────────────────
-DATA_HOME  = Path.home() / ".atsp"
+DATA_HOME  = Path(os.environ.get("ATSP_DATA_HOME") or (Path.home() / ".atsp"))
 BACKUP_DIR = DATA_HOME / "backups"
-DATA_HOME.mkdir(exist_ok=True)
-BACKUP_DIR.mkdir(exist_ok=True)
+DATA_HOME.mkdir(parents=True, exist_ok=True)
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = str(DATA_HOME / "atsp.db")
 
 _lock = threading.Lock()
@@ -490,6 +491,27 @@ def get_analysis(aid: str) -> Optional[Dict]:
         "SELECT * FROM anomalies WHERE analysis_id=?", (aid,)).fetchall()]
     conn.close()
     return d
+
+
+def can_view_analysis(aid: str, session: Dict) -> bool:
+    """Owner, admin, or anyone when the analysis was shared into a case."""
+    if session.get("role") == "admin":
+        return True
+    conn = _conn()
+    row = conn.execute(
+        "SELECT 1 FROM analyses a WHERE a.id=? AND (a.user_id=? OR EXISTS "
+        "(SELECT 1 FROM case_analyses ca WHERE ca.analysis_id=a.id))",
+        (aid, session.get("user_id"))).fetchone()
+    conn.close()
+    return row is not None
+
+
+def owns_analysis(aid: str, user_id: str) -> bool:
+    conn = _conn()
+    row = conn.execute("SELECT 1 FROM analyses WHERE id=? AND user_id=?",
+                       (aid, user_id)).fetchone()
+    conn.close()
+    return row is not None
 
 
 def list_analyses(user_id: str, limit: int = 100) -> List[Dict]:

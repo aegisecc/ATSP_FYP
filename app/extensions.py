@@ -19,7 +19,13 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Dict, List, Optional, Any
 from pathlib import Path
+from html import escape as _html_escape
 from app.database import _conn, _lock, now_iso, get_user_by_id
+
+
+def _xe(v) -> str:
+    """Escape text for reportlab Paragraph mini-markup (user/LLM-controlled)."""
+    return _html_escape(str(v if v is not None else ""), quote=False)
 from app.logger_setup import get_logger
 
 log = get_logger("atsp.alerts")
@@ -56,6 +62,14 @@ def _init_alert_tables():
 
 
 def save_alert_settings(user_id: str, settings: dict):
+    # The UI receives the stored password masked as "***"; saving the form
+    # back unchanged must not overwrite the real password with the mask.
+    if settings.get("smtp_pass") in ("***", None):
+        conn = _conn()
+        row = conn.execute("SELECT smtp_pass FROM alert_settings WHERE user_id=?",
+                           (user_id,)).fetchone()
+        conn.close()
+        settings = {**settings, "smtp_pass": row["smtp_pass"] if row else ""}
     with _lock:
         conn = _conn()
         conn.execute("""
@@ -500,7 +514,7 @@ def generate_pdf_report(analysis: dict, user_name: str = "Analyst") -> bytes:
     story += [st, Spacer(1, 0.5*cm)]
 
     if ai_raw and ai_raw.get("overall_assessment"):
-        story.append(Paragraph(f"<b>AI Assessment:</b> {ai_raw['overall_assessment']}", body))
+        story.append(Paragraph(f"<b>AI Assessment:</b> {_xe(ai_raw['overall_assessment'])}", body))
     story.append(Spacer(1, 0.3*cm))
 
     # ── ENGINE RESULTS
@@ -550,8 +564,8 @@ def generate_pdf_report(analysis: dict, user_name: str = "Analyst") -> bytes:
         story.append(Paragraph("Decoded Payloads", h2))
         story.append(HRFlowable(width="100%", thickness=1, color=BLUE, spaceAfter=6))
         for p in payloads:
-            story.append(Paragraph(f"<b>{p.get('method','—')}</b> — Confidence: {round(p.get('confidence',0)*100)}%", body))
-            story.append(Paragraph(f'"{p.get("decoded","")}"', mono))
+            story.append(Paragraph(f"<b>{_xe(p.get('method','—'))}</b> — Confidence: {round(p.get('confidence',0)*100)}%", body))
+            story.append(Paragraph(f'"{_xe(p.get("decoded",""))}"', mono))
         story.append(Spacer(1, 0.3*cm))
 
     # ── AI COMMENTARY
@@ -559,17 +573,17 @@ def generate_pdf_report(analysis: dict, user_name: str = "Analyst") -> bytes:
         story.append(Paragraph("AI Forensic Commentary", h2))
         story.append(HRFlowable(width="100%", thickness=1, color=BLUE, spaceAfter=6))
         if ai_raw.get("most_likely_technique"):
-            story.append(Paragraph(f"<b>Most Likely Technique:</b> {ai_raw['most_likely_technique']}", body))
+            story.append(Paragraph(f"<b>Most Likely Technique:</b> {_xe(ai_raw['most_likely_technique'])}", body))
         findings = ai_raw.get("key_findings",[]) or []
         if findings:
             story.append(Paragraph("<b>Key Findings:</b>", body))
             for f in findings:
-                story.append(Paragraph(f"  • {f}", body))
+                story.append(Paragraph(f"  • {_xe(f)}", body))
         actions = ai_raw.get("recommended_actions",[]) or []
         if actions:
             story.append(Paragraph("<b>Recommended Actions:</b>", body))
             for a in actions:
-                story.append(Paragraph(f"  → {a}", body))
+                story.append(Paragraph(f"  → {_xe(a)}", body))
         story.append(Spacer(1, 0.3*cm))
 
     # ── FOOTER NOTE

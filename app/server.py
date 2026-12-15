@@ -1,5 +1,5 @@
 """
-ATSP v2 — HTTP server with all routes
+ATSP — HTTP server with all routes
 """
 import json
 import threading
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional, Callable, Dict, Any
 
 from app.logger_setup  import get_logger
-from app.auth          import authenticate, login, logout, register
+from app.auth          import authenticate, login, logout, register, complete_2fa_login
 from app.engines       import run_analysis
 from app.crypto_module import encrypt_and_embed, extract_and_decrypt, generate_aes_key, jwk_to_password
 from app.database      import (save_analysis, get_analysis, list_analyses,
@@ -20,7 +20,7 @@ from app.database      import (save_analysis, get_analysis, list_analyses,
                                 update_user, get_user_by_id, DB_PATH, _conn as _dc,
                                 backup_db, list_backups, check_integrity,
                                 export_user_data, cleanup_expired_sessions,
-                                list_users)
+                                list_users, can_view_analysis, owns_analysis)
 from app.reports       import generate_html_report, save_report
 from app.totp          import generate_secret, verify_totp, get_provisioning_uri, generate_qr_data_url
 from app.batch         import create_batch_job, get_batch_status, list_batch_jobs
@@ -56,8 +56,8 @@ def _strict_rate_limit(ip: str) -> bool:
     return _rate_limit(ip, max_req=20, window=60)
 
 
-log = get_logger("atsp.server")
 import os as _os
+log = get_logger("atsp.server")
 STATIC_DIR  = Path(__file__).parent.parent / "static"
 REPORTS_DIR = Path(_os.environ.get("ATSP_REPORTS_DIR",
               str(Path(__file__).parent.parent / "reports")))
@@ -97,14 +97,23 @@ def _bresp(h, status, data, ct, filename="report.pdf"):
     h.end_headers()
     h.wfile.write(data)
 
+MAX_JSON_BODY  = 2 * 1024 * 1024    # 2 MB of JSON (texts, batch docs)
+MAX_UPLOAD     = 10 * 1024 * 1024   # 10 MB images for OCR
+
+def _clen(h) -> int:
+    try:    return max(int(h.headers.get("Content-Length", 0)), 0)
+    except (TypeError, ValueError): return -1
+
 def _rbody(h):
-    n = int(h.headers.get("Content-Length", 0))
-    if n == 0: return {}
-    try: return json.loads(h.rfile.read(n).decode("utf-8"))
-    except: return {}
+    n = _clen(h)
+    if n <= 0: return {}
+    try:
+        d = json.loads(h.rfile.read(n).decode("utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception: return {}
 
 def _rbytes(h):
-    n = int(h.headers.get("Content-Length", 0))
+    n = _clen(h)
     return h.rfile.read(n) if n > 0 else b""
 
 def _token(h):
@@ -118,7 +127,21 @@ def _auth(h):
     if not s: _jresp(h, 401, {"error": "Session expired or invalid."}); return None
     return s
 
-def _ip(h): return h.headers.get("X-Forwarded-For", h.client_address[0])
+TRUST_PROXY = _os.environ.get("ATSP_TRUST_PROXY", "").lower() in ("1", "true", "yes")
+
+def _ip(h):
+    """Client IP for rate limiting / audit logs.
+
+    X-Forwarded-For is client-controlled, so trusting it unconditionally lets
+    anyone dodge the login rate limit by sending a random value per request.
+    Only honour it behind a reverse proxy (ATSP_TRUST_PROXY=1), and then take
+    the right-most entry: the one appended by our own proxy.
+    """
+    if TRUST_PROXY:
+        xff = h.headers.get("X-Forwarded-For", "")
+        if xff.strip():
+            return xff.split(",")[-1].strip()
+    return h.client_address[0]
 def _qs(h): return urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
 
 
@@ -185,7 +208,16 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         p  = self.path.rstrip("/")
         ip = _ip(self)
+        n = _clen(self)
+        if n < 0:
+            self.close_connection = True
+            _jresp(self, 400, {"error": "Invalid Content-Length."}); return
+        if n > (MAX_UPLOAD if p == "/api/ocr" else MAX_JSON_BODY):
+            # Refuse without reading the body, then drop the connection.
+            self.close_connection = True
+            _jresp(self, 413, {"error": "Request body too large."}); return
         if not _rate_limit(ip, max_req=100, window=60):
+            self._discard_body(n)
             _jresp(self, 429, {"error": "Rate limit exceeded. Max 100 requests/minute."}); return
         if p.startswith("/api/case/") and p.endswith("/comment"):
             self._post_comment(p.split("/api/case/")[1][:-8], ip); return
@@ -229,6 +261,12 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         else:
             _jresp(self, 404, {"error": "Not found."})
 
+    def _discard_body(self, n=None):
+        """Consume an unread (size-checked) request body before an early reply,
+        otherwise some clients see a reset instead of the error response."""
+        n = _clen(self) if n is None else n
+        if n > 0: self.rfile.read(n)
+
     # ── STATIC ──────────────────────────────────────────────
     def _static(self, fpath, ct):
         if not Path(fpath).exists():
@@ -255,12 +293,12 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     # ── AUTH ────────────────────────────────────────────────
     def _login(self, ip):
         if not _strict_rate_limit(ip):
-            _jresp(self, 429, {"error": "Too many login attempts. Wait 60 seconds."}); return
+            self._discard_body(); _jresp(self, 429, {"error": "Too many login attempts. Wait 60 seconds."}); return
         b = _rbody(self)
         ok, msg, user = login(b.get("email",""), b.get("password",""), ip)
         if ok:
-            if user.get("totp_enabled"):
-                _jresp(self, 200, {"requires_2fa": True, "user_id": user["id"], "temp_token": user["token"]})
+            if user.get("requires_2fa"):
+                _jresp(self, 200, {"requires_2fa": True, "challenge": user["challenge"]})
             else:
                 _jresp(self, 200, {"user": user, "message": msg})
         else:
@@ -268,7 +306,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
 
     def _register(self, ip):
         if not _strict_rate_limit(ip):
-            _jresp(self, 429, {"error": "Too many requests. Wait 60 seconds."}); return
+            self._discard_body(); _jresp(self, 429, {"error": "Too many requests. Wait 60 seconds."}); return
         b = _rbody(self)
         ok, msg, user = register(b.get("email",""), b.get("password",""), b.get("name",""), ip)
         if ok: _jresp(self, 201, {"user": user, "message": msg})
@@ -282,6 +320,8 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     def _2fa_setup(self, ip):
         s = _auth(self)
         if not s: return
+        if s.get("totp_enabled"):
+            _jresp(self, 409, {"error": "2FA is already enabled. Disable it first."}); return
         secret = generate_secret()
         uri    = get_provisioning_uri(secret, s["email"])
         qr     = generate_qr_data_url(uri)
@@ -290,30 +330,38 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         _jresp(self, 200, {"secret": secret, "uri": uri, "qr_data_url": qr})
 
     def _2fa_verify(self, ip):
+        """Two uses:
+        * {challenge, code}  — second login step; returns the session.
+        * {code} + Bearer    — confirm a freshly set-up secret and enable 2FA.
+        """
+        if not _strict_rate_limit(ip):
+            self._discard_body(); _jresp(self, 429, {"error": "Too many attempts. Wait 60 seconds."}); return
         b    = _rbody(self)
-        uid  = b.get("user_id")
-        code = b.get("code", "")
-        user = get_user_by_id(uid) if uid else None
+        code = str(b.get("code", ""))
+        if b.get("challenge"):
+            ok, msg, user = complete_2fa_login(b["challenge"], code, ip)
+            if ok: _jresp(self, 200, {"user": user, "message": msg})
+            else:  _jresp(self, 400, {"error": msg})
+            return
+        s = _auth(self)
+        if not s: return
+        user = get_user_by_id(s["user_id"])
         if not user or not user.get("totp_secret"):
-            _jresp(self, 400, {"error": "2FA not configured."}); return
+            _jresp(self, 400, {"error": "2FA not configured. Run setup first."}); return
         if not verify_totp(user["totp_secret"], code):
-            _jresp(self, 401, {"error": "Invalid 2FA code. Try again."}); return
-        if not user.get("totp_enabled"):
-            update_user(uid, totp_enabled=1)
-        token = b.get("token","")
-        if token:
-            from app.database import get_session
-            sess = get_session(token)
-            if sess: _jresp(self, 200, {"user": dict(sess), "message": "Authenticated."}); return
-        _jresp(self, 200, {"message": "2FA verified."})
+            # 400 rather than 401: the session is fine, the code is not.
+            _jresp(self, 400, {"error": "Invalid 2FA code. Try again."}); return
+        update_user(s["user_id"], totp_enabled=1)
+        log.info("2FA enabled: %s", s["email"], extra={"user_id": s["user_id"]})
+        _jresp(self, 200, {"message": "2FA enabled."})
 
     def _2fa_disable(self, ip):
         s = _auth(self)
         if not s: return
         b = _rbody(self)
         u = get_user_by_id(s["user_id"])
-        if not verify_totp(u.get("totp_secret",""), b.get("code","")):
-            _jresp(self, 401, {"error": "Invalid code."}); return
+        if not verify_totp(u.get("totp_secret") or "", str(b.get("code",""))):
+            _jresp(self, 400, {"error": "Invalid code."}); return
         update_user(s["user_id"], totp_enabled=0, totp_secret=None)
         _jresp(self, 200, {"message": "2FA disabled."})
 
@@ -463,35 +511,38 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         _jresp(self, 201, {"id":kid,"name":b.get("name","Unnamed Key"),"algorithm":"AES-256-GCM","jwk":jwk})
 
     # ── REPORTS ─────────────────────────────────────────────
+    def _auth_qs(self, *names):
+        """Auth from header, or from a query param for <a>/EventSource links."""
+        qs = _qs(self)
+        for n in names:
+            qtok = qs.get(n, [None])[0]
+            if qtok:
+                s = authenticate(qtok)
+                if not s: _jresp(self, 401, {"error": "Invalid token."})
+                return s
+        return _auth(self)
+
+    def _visible_analysis(self, aid, s):
+        """Fetch an analysis the session may see; 404 (not 403) otherwise,
+        so analysis IDs of other users cannot be probed."""
+        a = get_analysis(aid) if can_view_analysis(aid, s) else None
+        if not a: _jresp(self, 404, {"error": "Not found."})
+        return a
+
     def _report_html(self, aid, ip):
-        # Support token via query string for browser <a> tag links
-        qs    = _qs(self)
-        qtok  = qs.get("token", [None])[0]
-        if qtok:
-            from app.auth import authenticate
-            s = authenticate(qtok)
-            if not s: _jresp(self, 401, {"error": "Invalid token."}); return
-        else:
-            s = _auth(self)
-            if not s: return
-        a = get_analysis(aid)
-        if not a: _jresp(self, 404, {"error":"Not found."}); return
+        s = self._auth_qs("token")
+        if not s: return
+        a = self._visible_analysis(aid, s)
+        if not a: return
         html = generate_html_report(a, s.get("name","Analyst"))
         save_report(a, s.get("name","Analyst"))
         _hresp(self, 200, html)
 
     def _report_pdf(self, aid, ip):
-        qs   = _qs(self)
-        qtok = qs.get("token", [None])[0]
-        if qtok:
-            from app.auth import authenticate
-            s = authenticate(qtok)
-            if not s: _jresp(self, 401, {"error": "Invalid token."}); return
-        else:
-            s = _auth(self)
-            if not s: return
-        a = get_analysis(aid)
-        if not a: _jresp(self, 404, {"error":"Not found."}); return
+        s = self._auth_qs("token")
+        if not s: return
+        a = self._visible_analysis(aid, s)
+        if not a: return
         try:
             pdf = generate_pdf_report(a, s.get("name","Analyst"))
             _bresp(self, 200, pdf, "application/pdf", f"atsp_report_{aid[:8]}.pdf")
@@ -508,9 +559,8 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     def _get_analysis(self, aid, ip):
         s = _auth(self)
         if not s: return
-        a = get_analysis(aid)
-        if not a: _jresp(self, 404, {"error":"Not found."}); return
-        _jresp(self, 200, a)
+        a = self._visible_analysis(aid, s)
+        if a: _jresp(self, 200, a)
 
     def _get_stats(self, ip):
         s = _auth(self)
@@ -535,7 +585,12 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         s = _auth(self)
         if not s: return
         qs = _qs(self)
-        _jresp(self, 200, {"logs": get_logs(limit=int(qs.get("limit",["300"])[0]), level=qs.get("level",[None])[0])})
+        try:    limit = min(max(int(qs.get("limit", ["300"])[0]), 1), 1000)
+        except ValueError: limit = 300
+        # System logs contain other users' emails, IPs and decoded payloads:
+        # analysts only see their own entries; admins see everything.
+        uid = None if s.get("role") == "admin" else s["user_id"]
+        _jresp(self, 200, {"logs": get_logs(limit=limit, level=qs.get("level",[None])[0], user_id=uid)})
 
     def _get_keys(self, ip):
         s = _auth(self)
@@ -626,19 +681,30 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         s = _auth(self)
         if not s: return
         b = _rbody(self)
-        add_analysis_to_case(cid, b.get("analysis_id",""), s["user_id"])
+        aid = b.get("analysis_id", "")
+        if not get_case(cid): _jresp(self, 404, {"error": "Case not found."}); return
+        # Sharing an analysis into a case exposes it to every analyst, so only
+        # its owner (or an admin) may do that.
+        if not (s.get("role") == "admin" or owns_analysis(aid, s["user_id"])):
+            _jresp(self, 404, {"error": "Analysis not found."}); return
+        add_analysis_to_case(cid, aid, s["user_id"])
         _jresp(self, 200, {"message":"Analysis added to case."})
 
     def _post_comment(self, cid, ip):
         s = _auth(self)
         if not s: return
         b = _rbody(self)
-        c = post_comment(cid, s["user_id"], s.get("name","Analyst"), b.get("message",""))
+        msg = str(b.get("message", "")).strip()[:4000]
+        if not msg: _jresp(self, 400, {"error": "message is required."}); return
+        if not get_case(cid): _jresp(self, 404, {"error": "Case not found."}); return
+        c = post_comment(cid, s["user_id"], s.get("name","Analyst"), msg)
         _jresp(self, 201, c)
 
     def _sse(self, case_id, ip):
-        s = _auth(self)
+        # EventSource cannot set headers, so the UI passes the token as ?auth=
+        s = self._auth_qs("auth", "token")
         if not s: return
+        if not get_case(case_id): _jresp(self, 404, {"error": "Case not found."}); return
         self.send_response(200)
         for k,v in [("Content-Type","text/event-stream"),("Cache-Control","no-cache"),("Connection","keep-alive"),("Access-Control-Allow-Origin","*")]:
             self.send_header(k, v)
@@ -704,7 +770,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         _jresp(self, 200 if h["ok"] else 503, {
             "status": "ok" if h["ok"] else "degraded",
             "db": h["integrity"],
-            "version": "3.0",
+            "version": "3.1",
             "uptime": "running"
         })
 
@@ -743,17 +809,26 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         s = _auth(self)
         if not s: return
         h = check_integrity()
-        h["backups_list"] = list_backups()[:5]
-        h["data_location"] = str(__import__("pathlib").Path.home() / ".atsp")
+        if s.get("role") == "admin":
+            h["backups_list"] = list_backups()[:5]
+            h["data_location"] = str(Path(DB_PATH).parent)
+        else:
+            h.pop("db_path", None)
         _jresp(self, 200, h)
 
-    def _db_backups(self, ip):
+    def _require_admin(self):
         s = _auth(self)
+        if s and s.get("role") != "admin":
+            _jresp(self, 403, {"error": "Admin access required."}); return None
+        return s
+
+    def _db_backups(self, ip):
+        s = self._require_admin()
         if not s: return
         _jresp(self, 200, {"backups": list_backups()})
 
     def _db_backup(self, ip):
-        s = _auth(self)
+        s = self._require_admin()
         if not s: return
         bk = backup_db()
         if bk:
@@ -788,7 +863,7 @@ def start_server(host="127.0.0.1", port=7890):
     s = ThreadedServer((host, port), ATSPHandler)
     _srv = s
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    log.info("ATSP v2 server at http://%s:%d", host, port)
+    log.info("ATSP server at http://%s:%d", host, port)
     return s
 
 def stop_server():

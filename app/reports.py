@@ -3,6 +3,7 @@ ATSP — Professional HTML report generator (print-to-PDF capable)
 """
 import json
 import datetime
+from html import escape as _e
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
@@ -89,11 +90,11 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
                else VERDICT_COLOR["MEDIUM"] if eng_score > 0.4
                else VERDICT_COLOR["CLEAN"])
         engine_rows += _table_row([
-            f'<b>{t.get("label","—")}</b>',
+            f'<b>{_e(str(t.get("label","—")))}</b>',
             _badge(f'{round(eng_score*100)}%', col),
             _bar(eng_score, col),
-            f'{t.get("count","—")}',
-            t.get("detail","—")
+            _e(str(t.get("count","—"))),
+            _e(str(t.get("detail","—")))
         ])
 
     # ── Anomaly rows (top 30) ──────────────────────────────────
@@ -105,9 +106,9 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
         anom_rows += _table_row([
             _badge(sev, scol),
             f'U+{cp:04X}',
-            a.get("name","—"),
-            a.get("engine","—"),
-            a.get("detail","—"),
+            _e(str(a.get("name","—"))),
+            _e(str(a.get("engine","—"))),
+            _e(str(a.get("detail","—"))),
         ])
     if not anom_rows:
         anom_rows = '<tr><td colspan="5" style="padding:12px;text-align:center;color:#888">No anomalies detected</td></tr>'
@@ -118,9 +119,9 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
         conf  = p.get("confidence", 0)
         ccol  = VERDICT_COLOR["CLEAN"] if conf > 0.8 else VERDICT_COLOR["MEDIUM"]
         payload_rows += _table_row([
-            p.get("method","—"),
+            _e(str(p.get("method","—"))),
             _badge(f'{round(conf*100)}%', ccol),
-            f'<code style="background:#f4f4f4;padding:2px 6px;border-radius:3px">{p.get("decoded","—")}</code>',
+            f'<code style="background:#f4f4f4;padding:2px 6px;border-radius:3px">{_e(str(p.get("decoded","—")))}</code>',
         ])
     if not payload_rows:
         payload_rows = '<tr><td colspan="3" style="padding:12px;text-align:center;color:#888">No decodable payloads found</td></tr>'
@@ -128,7 +129,7 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
     # ── AI section ────────────────────────────────────────────
     ai_html = ""
     if ai_raw and isinstance(ai_raw, dict):
-        ai_risk  = ai_raw.get("risk_level","")
+        ai_risk  = _e(str(ai_raw.get("risk_level","")))
         ai_col   = VERDICT_COLOR.get(ai_risk, "#888")
         findings = ai_raw.get("key_findings",[]) or []
         actions  = ai_raw.get("recommended_actions",[]) or []
@@ -137,12 +138,12 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
             <h2>AI Forensic Commentary</h2>
             <div style="background:#f8f9ff;border-left:4px solid {ai_col};padding:14px 18px;border-radius:0 6px 6px 0;margin-bottom:14px">
                 {_badge(f'AI RISK: {ai_risk}', ai_col)}<br/><br/>
-                <p style="margin:0;color:#333;line-height:1.7">{ai_raw.get("overall_assessment","")}</p>
+                <p style="margin:0;color:#333;line-height:1.7">{_e(str(ai_raw.get("overall_assessment","")))}</p>
             </div>
-            {"<b>Most Likely Technique:</b> " + ai_raw.get("most_likely_technique","") + "<br/><br/>" if ai_raw.get("most_likely_technique") else ""}
-            {"<b>Possible Payload:</b> <code style='background:#fff3e0;padding:2px 8px;border-radius:3px'>" + ai_raw.get("decoded_payload_guess","") + "</code><br/><br/>" if ai_raw.get("decoded_payload_guess") else ""}
-            {("<b>Key Findings:</b><ul>" + "".join(f"<li>{f}</li>" for f in findings) + "</ul>") if findings else ""}
-            {("<b>Recommended Actions:</b><ul>" + "".join(f"<li>{a}</li>" for a in actions) + "</ul>") if actions else ""}
+            {"<b>Most Likely Technique:</b> " + _e(str(ai_raw.get("most_likely_technique",""))) + "<br/><br/>" if ai_raw.get("most_likely_technique") else ""}
+            {"<b>Possible Payload:</b> <code style='background:#fff3e0;padding:2px 8px;border-radius:3px'>" + _e(str(ai_raw.get("decoded_payload_guess",""))) + "</code><br/><br/>" if ai_raw.get("decoded_payload_guess") else ""}
+            {("<b>Key Findings:</b><ul>" + "".join(f"<li>{_e(str(f))}</li>" for f in findings) + "</ul>") if findings else ""}
+            {("<b>Recommended Actions:</b><ul>" + "".join(f"<li>{_e(str(a))}</li>" for a in actions) + "</ul>") if actions else ""}
         </div>
         """
 
@@ -150,7 +151,7 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<title>ATSP Forensic Report — {aid[:8].upper()}</title>
+<title>ATSP Forensic Report — {_e(aid[:8].upper())}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600&display=swap');
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -192,9 +193,9 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
     <h1>🔍 ATSP FORENSIC REPORT</h1>
     <div class="sub">ARABIC TEXT STEGANOGRAPHY DETECTION PLATFORM</div>
     <div class="meta">
-      <div class="item"><b>{aid[:8].upper()}</b>Report ID</div>
-      <div class="item"><b>{ts}</b>Timestamp (UTC)</div>
-      <div class="item"><b>{user_name}</b>Analyst</div>
+      <div class="item"><b>{_e(aid[:8].upper())}</b>Report ID</div>
+      <div class="item"><b>{_e(str(ts))}</b>Timestamp (UTC)</div>
+      <div class="item"><b>{_e(str(user_name))}</b>Analyst</div>
       <div class="item"><b>{analysis.get("input_length",0):,}</b>Input Characters</div>
     </div>
   </div>
@@ -238,12 +239,12 @@ def generate_html_report(analysis: Dict, user_name: str = "Analyst") -> str:
 
   <div class="section">
     <h2>Input Text (First 500 Characters)</h2>
-    <div class="text-box">{input_text or "—"}</div>
+    <div class="text-box">{_e(input_text) or "—"}</div>
   </div>
 
   <div class="section">
     <h2>Cleaned Text (Steganography Stripped)</h2>
-    <div class="text-box">{(clean_text or "")[:500] or "—"}</div>
+    <div class="text-box">{_e((clean_text or "")[:500]) or "—"}</div>
   </div>
 
   <div class="footer no-print">

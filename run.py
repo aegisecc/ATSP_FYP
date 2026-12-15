@@ -40,7 +40,7 @@ def print_banner(host, port, data_home):
     url = f"http://{host}:{port}"
     print("""
  ╔══════════════════════════════════════════════════════════════╗
- ║  ATSP v3 — Arabic Text Steganography Platform                ║
+ ║  ATSP v3.1 — Arabic Text Steganography Platform              ║
  ║  8 Detection Engines  ·  4 Embedding Methods                 ║
  ║  AES-256-GCM Crypto   ·  AI Forensics  ·  PWA               ║
  ╚══════════════════════════════════════════════════════════════╝""")
@@ -91,8 +91,12 @@ def main():
     log   = setup_logging(DB_PATH, level=level)
     log.info("ATSP v3 starting — host=%s port=%d debug=%s", HOST, PORT, args.debug)
 
-    # Seed demo account (only if no users exist)
-    if c.get("users", 0) == 0:
+    # Seed demo account (only if no users exist). A well-known password on an
+    # internet-facing instance is an open door, so public binds need an
+    # explicit ATSP_SEED_DEMO=1; ATSP_SEED_DEMO=0 disables it locally too.
+    seed_env = os.environ.get("ATSP_SEED_DEMO", "").lower()
+    seed_demo = seed_env in ("1", "true", "yes") or (not PUBLIC and seed_env not in ("0", "false", "no"))
+    if c.get("users", 0) == 0 and seed_demo:
         from app.auth import register
         try:
             ok, msg, _ = register("test@atsp.ai", "password123", "Demo Analyst")
