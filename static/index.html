@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ATSP — Arabic Text Steganography Platform</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="ATSP"/>
+<meta name="theme-color" content="#040c18" id="theme-meta"/>
+<meta name="description" content="Arabic Text Steganography Platform — detect, encrypt and decrypt hidden data in Arabic text."/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="icon" href="/favicon.ico"/>
+<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<style>
+:root {
+  --bg:#040c18;--s1:#081428;--s2:#0c1e38;--s3:#122444;--s4:#1a3060;
+  --t0:#d8eaff;--t1:#7aa8d8;--t2:#3a6090;--t3:#1a3858;
+  --ac:#00ccff;--ok:#00d888;--warn:#f0a000;--err:#e53535;--pur:#9966ff;
+  --br:#162040;--fs:13px;--mono:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;font-size:var(--fs);background:var(--bg);color:var(--t0);min-height:100vh}
+button{cursor:pointer;font-family:inherit}
+input,textarea,select{font-family:inherit;background:var(--s2);color:var(--t0);border:1px solid var(--br);border-radius:6px;padding:8px 12px;font-size:var(--fs);outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)22}
+select option{background:var(--s2)}
+textarea{resize:vertical}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--s4);border-radius:3px}
+
+/* AUTH */
+#auth-page{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.auth-box{width:400px;background:var(--s1);border:1px solid var(--br);border-radius:12px;padding:36px 32px}
+.auth-logo{text-align:center;margin-bottom:24px}
+.auth-logo .icon{font-size:36px;display:block;margin-bottom:8px}
+.auth-logo .brand{font-size:16px;font-weight:700;letter-spacing:4px;color:var(--ac)}
+.auth-logo .tagline{font-size:10px;color:var(--t2);letter-spacing:1.5px;margin-top:2px}
+.auth-title{font-size:14px;font-weight:600;color:var(--t0);margin-bottom:16px}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:9px;letter-spacing:2px;color:var(--t2);margin-bottom:5px;font-family:var(--mono)}
+.auth-demo{margin-top:16px;padding:8px 12px;background:var(--s2);border-radius:5px;font-size:10px;color:var(--t2);line-height:1.6}
+.auth-toggle{margin-top:14px;font-size:11px;color:var(--t2);text-align:center}
+.auth-toggle a{color:var(--ac);cursor:pointer;text-decoration:underline}
+.err-msg{padding:7px 10px;background:var(--err)15;border:1px solid var(--err);border-radius:5px;font-size:11px;color:var(--err);margin-bottom:12px}
+
+/* APP SHELL */
+#app-shell{display:none;height:100vh;overflow:hidden}
+.shell{display:flex;height:100vh}
+
+/* SIDEBAR */
+.sidebar{width:210px;flex-shrink:0;background:var(--s1);border-right:1px solid var(--br);display:flex;flex-direction:column;height:100vh}
+.sb-header{padding:14px;border-bottom:1px solid var(--br)}
+.sb-brand{font-size:12px;font-weight:700;letter-spacing:3px;color:var(--ac)}
+.sb-sub{font-size:7.5px;color:var(--t2);letter-spacing:1.5px;margin-top:2px}
+nav{flex:1;padding:6px 0;overflow-y:auto}
+.nav-item{padding:9px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border-left:3px solid transparent;transition:all .15s}
+.nav-item:hover{background:var(--s2)}
+.nav-item.active{background:var(--ac)15;border-left-color:var(--ac)}
+.nav-icon{font-size:14px;color:var(--t2);width:18px;text-align:center}
+.nav-item.active .nav-icon{color:var(--ac)}
+.nav-label{font-size:11.5px;color:var(--t1)}
+.nav-item.active .nav-label{color:var(--ac)}
+.sb-footer{padding:10px 14px;border-top:1px solid var(--br)}
+.sb-user{font-size:10px;color:var(--t1);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-role{font-size:8px;color:var(--t2);letter-spacing:1px;margin-bottom:8px}
+.sb-controls{display:flex;gap:5px;margin-bottom:8px}
+.icon-btn{padding:3px 8px;border:1px solid var(--br);border-radius:4px;background:transparent;color:var(--t1);font-size:11px}
+.logout-btn{font-size:9px;color:var(--err);cursor:pointer;letter-spacing:1px;background:none;border:none;padding:0}
+
+/* TOPBAR */
+.topbar{border-bottom:1px solid var(--br);padding:7px 16px;display:flex;align-items:center;justify-content:space-between;background:var(--s1);flex-shrink:0}
+.topbar-title{font-size:9px;color:var(--t2);letter-spacing:2.5px;font-family:var(--mono)}
+.topbar-right{display:flex;align-items:center;gap:8px}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.main-body{flex:1;overflow-y:auto}
+.page{display:none;padding:18px;height:100%}
+.page.active{display:block}
+
+/* CARDS */
+.card{background:var(--s1);border:1px solid var(--br);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.card-header{padding:8px 14px;border-bottom:1px solid var(--br);font-size:8px;letter-spacing:2.5px;color:var(--t2);font-family:var(--mono);display:flex;justify-content:space-between;align-items:center}
+.card-body{padding:14px}
+
+/* BUTTONS */
+.btn{padding:7px 18px;border-radius:6px;font-size:9px;letter-spacing:1.5px;font-family:var(--mono);border:1px solid;transition:all .2s;display:inline-flex;align-items:center;gap:5px}
+.btn-primary{background:var(--ac)22;border-color:var(--ac);color:var(--ac)}
+.btn-primary:hover{background:var(--ac)33}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-ghost{background:transparent;border-color:var(--br);color:var(--t1)}
+.btn-ghost:hover{background:var(--s2)}
+.btn-danger{background:var(--err)15;border-color:var(--err);color:var(--err)}
+.btn-danger:hover{background:var(--err)25}
+.btn-success{background:var(--ok)15;border-color:var(--ok);color:var(--ok)}
+.btn-sm{padding:3px 9px;font-size:8px;letter-spacing:1px}
+
+.badge{display:inline-block;font-size:9px;letter-spacing:1.5px;padding:2px 8px;border-radius:3px;font-weight:700;font-family:var(--mono)}
+
+/* DASHBOARD */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.stat-card{background:var(--s2);border:1px solid var(--br);border-radius:8px;padding:12px 14px}
+.stat-label{font-size:7px;letter-spacing:2px;color:var(--t2);font-family:var(--mono);margin-bottom:4px}
+.stat-value{font-size:26px;font-weight:700;font-family:var(--mono);line-height:1}
+.charts-row{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}
+.recent-item{padding:7px 14px;border-bottom:1px solid var(--br);display:flex;align-items:center;gap:10px;font-size:12px}
+.recent-preview{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;font-family:'Noto Sans Arabic',Arial,serif;font-size:12px;color:var(--t1)}
+.recent-ts{font-size:9px;color:var(--t2);font-family:var(--mono);flex-shrink:0}
+
+/* ANALYZE */
+.analyze-grid{display:grid;grid-template-columns:1fr 310px;gap:12px;height:100%}
+.drop-zone{margin:5px 10px 0;padding:5px 10px;border:1px dashed var(--br);border-radius:6px;background:var(--s2);display:flex;align-items:center;justify-content:space-between;transition:all .2s;font-size:9px;color:var(--t2)}
+.drop-zone.drag-over{border-color:var(--ac);background:var(--ac)11;color:var(--ac)}
+.arabic-input{direction:rtl;font-family:'Noto Sans Arabic','Traditional Arabic',serif;font-size:16px;line-height:2;min-height:130px;background:transparent;border:none;border-radius:0}
+.input-footer{padding:6px 12px;border-top:1px solid var(--s2);display:flex;justify-content:space-between;align-items:center;font-size:9px;color:var(--t2)}
+.sample-btns{display:flex;gap:4px}
+.sample-btn{font-size:7.5px;padding:2px 7px;background:transparent;border:1px solid var(--br);border-radius:3px;color:var(--t2)}
+.sample-btn:hover{border-color:var(--ac);color:var(--ac)}
+
+/* SCAN PROGRESS */
+.scan-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
+.scan-item{display:flex;align-items:center;gap:7px;padding:2px 0}
+.scan-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;transition:all .3s}
+.scan-name{font-size:8px;font-family:var(--mono);color:var(--t3)}
+.scan-item.done .scan-name{color:var(--ok)}
+.scan-item.active .scan-name{color:var(--ac)}
+
+/* RESULT TABS */
+.tab-bar{display:flex;overflow-x:auto;border-bottom:1px solid var(--br);background:var(--s2)}
+.tab-btn{padding:7px 10px;font-size:7.5px;letter-spacing:1.2px;font-family:var(--mono);white-space:nowrap;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--t2);cursor:pointer}
+.tab-btn.active{color:var(--ac);border-bottom-color:var(--ac)}
+.tab-pane{display:none;padding:14px 15px}
+.tab-pane.active{display:block}
+
+/* ENGINE BARS */
+.engine-bar{margin-bottom:5px;border-radius:6px;overflow:hidden;border:1px solid var(--br);transition:border-color .2s}
+.engine-bar.open{border-color:var(--ac)44}
+.engine-head{padding:6px 10px;cursor:pointer;background:var(--s2);display:flex;justify-content:space-between;align-items:center}
+.engine-name{font-size:8px;letter-spacing:1.5px;font-family:var(--mono);color:var(--t1)}
+.engine-meta{display:flex;align-items:center;gap:6px}
+.engine-score{font-size:11px;font-family:var(--mono);font-weight:700}
+.engine-track{height:3px;background:var(--bg)}
+.engine-fill{height:100%;transition:width 1.2s cubic-bezier(.34,1.56,.64,1)}
+.engine-detail{padding:2px 10px 4px;background:var(--s2);font-size:9px;color:var(--t2);font-family:var(--mono)}
+.engine-explain{padding:8px 10px;background:var(--s3);border-top:1px solid var(--br);font-size:10px;color:var(--t1);line-height:1.7;font-family:var(--mono)}
+
+/* GAUGE */
+.gauge-wrap{text-align:center}
+.gauge-label{font-size:8.5px;letter-spacing:2.5px;font-family:var(--mono);margin-top:-4px}
+
+/* CHAR MAP */
+.charmap{display:flex;flex-wrap:wrap;gap:2px;max-height:190px;overflow-y:auto}
+.cm-cell{width:13px;height:13px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7px;flex-shrink:0;transition:transform .1s;cursor:default}
+.cm-cell.flagged{cursor:pointer}
+.cm-cell.flagged:hover{transform:scale(1.6);z-index:10}
+
+/* DIFF */
+.diff-view{direction:rtl;font-family:'Noto Sans Arabic',serif;font-size:15px;line-height:2.3;color:var(--t0);background:var(--s2);border-radius:8px;padding:11px 14px;border:1px solid var(--br);max-height:250px;overflow-y:auto}
+.diff-removed{background:var(--err)22;color:var(--err);text-decoration:line-through;border-radius:2px}
+.diff-invisible{font-size:7px;vertical-align:super;background:var(--err)44;padding:0 2px;border-radius:2px}
+
+/* ANNOTATED */
+.anno-view{direction:rtl;font-family:'Noto Sans Arabic',serif;font-size:15px;line-height:2.4;color:var(--t0);background:var(--s2);border-radius:8px;padding:12px 16px;border:1px solid var(--br);max-height:280px;overflow-y:auto;position:relative}
+.anno-char{position:relative;display:inline-block}
+.anno-highlight{border-bottom:2px solid;cursor:pointer;border-radius:2px;padding:0 1px}
+.anno-tooltip{position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:var(--s1);border-radius:5px;padding:5px 9px;white-space:nowrap;z-index:200;font-size:9px;font-family:var(--mono);line-height:1.7;pointer-events:none;display:none}
+.anno-char:hover .anno-tooltip{display:block}
+
+/* HEATMAP BAR CHART - pure CSS */
+.heatmap-bars{display:flex;align-items:flex-end;gap:2px;height:100px;padding:4px 0}
+.hm-bar{flex:1;min-width:4px;border-radius:2px 2px 0 0;transition:height .5s;position:relative;cursor:default}
+
+/* ENCRYPT / DECRYPT */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.text-rtl{direction:rtl;font-family:'Noto Sans Arabic',serif;font-size:16px;line-height:2}
+
+/* HISTORY */
+.hist-item{background:var(--s1);border:1px solid var(--br);border-radius:8px;padding:10px 14px;margin-bottom:6px;cursor:pointer;transition:border-color .2s}
+.hist-item:hover{box-shadow:0 0 14px var(--ac)22}
+.hist-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.hist-preview{direction:rtl;font-family:'Noto Sans Arabic',serif;font-size:12px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* KEYS */
+.key-item{background:var(--s1);border:1px solid var(--br);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.key-row{display:flex;align-items:center;gap:10px}
+.key-jwk{margin-top:10px;padding:8px 10px;background:var(--bg);border-radius:6px;border:1px solid var(--br);font-size:9.5px;color:var(--ok);font-family:var(--mono);word-break:break-all;line-height:1.6;display:none}
+
+/* LOGS */
+.log-table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)}
+.log-table th{padding:6px 10px;background:var(--s3);color:var(--t2);text-align:left;font-size:8px;letter-spacing:1.5px}
+.log-table td{padding:5px 10px;border-bottom:1px solid var(--br);vertical-align:top;word-break:break-word}
+.log-table tr:hover td{background:var(--s2)}
+.lv-INFO{color:var(--ac)}.lv-WARNING{color:var(--warn)}.lv-ERROR{color:var(--err)}.lv-DEBUG{color:var(--t2)}.lv-CRITICAL{color:#ff0000;font-weight:700}
+
+/* STATS QUICK */
+.qs-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.qs-cell{background:var(--s2);border-radius:5px;padding:6px 8px}
+.qs-label{font-size:7.5px;color:var(--t2);margin-bottom:1px}
+.qs-val{font-size:17px;font-weight:700;font-family:var(--mono);line-height:1.2}
+
+/* AI PANEL */
+.ai-finding{font-size:10px;color:var(--t1);padding:1px 0;line-height:1.5}
+.ai-action{font-size:10px;color:var(--ok);padding:1px 0}
+
+/* PAYLOAD ITEM */
+.payload-item{background:var(--s2);border:1px solid var(--err)44;border-radius:6px;padding:9px 11px;margin-bottom:7px}
+.payload-decoded{background:var(--bg);border-radius:4px;padding:5px 9px;font-size:14px;color:var(--warn);font-family:var(--mono)}
+
+/* SETTINGS */
+.settings-section{background:var(--s1);border:1px solid var(--br);border-radius:8px;padding:0 16px;margin-bottom:14px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--br)}
+.settings-row:last-child{border-bottom:none}
+.settings-label{font-size:12px;color:var(--t1)}
+.settings-section-title{padding:9px 0;border-bottom:1px solid var(--br);font-size:9px;letter-spacing:2px;color:var(--t2);font-family:var(--mono)}
+.toggle-group{display:flex;border:1px solid var(--br);border-radius:6px;overflow:hidden}
+.toggle-btn{padding:5px 14px;font-size:10px;background:transparent;color:var(--t2);border:none;cursor:pointer;border-right:1px solid var(--br)}
+.toggle-btn:last-child{border-right:none}
+.toggle-btn.active{background:var(--ac)22;color:var(--ac)}
+
+/* CHAR TABLE */
+.char-table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)}
+.char-table th{padding:5px 8px;border-bottom:1px solid var(--br);font-size:8.5px;letter-spacing:1px;color:var(--t2);text-align:left}
+.char-table td{padding:4px 8px;border-bottom:1px solid var(--s3)}
+.char-table tr:nth-child(even) td{background:var(--s2)}
+
+.empty-state{padding:36px;text-align:center;color:var(--t2);font-size:12px}
+.file-msg{padding:2px 10px;font-size:9px;font-family:var(--mono)}
+.hidden{display:none!important}
+
+/* LIGHT THEME */
+body.light{
+  --bg:#eef3fc;--s1:#ffffff;--s2:#f4f7fc;--s3:#e6eef8;--s4:#d0dff0;
+  --t0:#0a1830;--t1:#2a4060;--t2:#5a7090;--t3:#9ab0c8;
+  --ac:#0055bb;--ok:#007a50;--warn:#b06000;--err:#cc2020;--pur:#6030b0;
+  --br:#d0dff0;
+}
+
+/* ═══════════════════════════════════════════════
+   MOBILE RESPONSIVE
+═══════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  /* Sidebar becomes bottom nav on mobile */
+  .shell { flex-direction: column-reverse; }
+  .sidebar {
+    width: 100%; height: auto; flex-direction: row;
+    border-right: none; border-top: 1px solid var(--br);
+    position: fixed; bottom: 0; left: 0; right: 0;
+    z-index: 100; padding-bottom: env(safe-area-inset-bottom);
+    background: var(--s1);
+  }
+  .sb-header { display: none; }
+  .sb-footer  { display: none; }
+  nav {
+    display: flex; flex-direction: row; overflow-x: auto;
+    padding: 0; width: 100%; gap: 0;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-item {
+    flex-direction: column; padding: 8px 12px; gap: 3px;
+    border-left: none; border-top: 3px solid transparent;
+    min-width: 56px; align-items: center; flex-shrink: 0;
+  }
+  .nav-item.active { border-top-color: var(--ac); border-left: none; background: transparent; }
+  .nav-icon { font-size: 18px !important; }
+  .nav-label { font-size: 8px !important; text-align: center; }
+  .main { padding-bottom: 65px; }
+  .main-body { height: calc(100vh - 65px - 36px); }
+
+  /* Topbar */
+  .topbar { padding: 6px 12px; }
+  .topbar-right { display: none; }
+
+  /* Pages */
+  .page { padding: 12px !important; }
+
+  /* Stat grid — 2 cols on mobile */
+  .stat-grid { grid-template-columns: 1fr 1fr !important; }
+
+  /* Charts row — stack on mobile */
+  .charts-row { grid-template-columns: 1fr !important; }
+
+  /* Analyze — stack columns */
+  .analyze-grid { grid-template-columns: 1fr !important; }
+
+  /* Encrypt/Decrypt two-col → single */
+  .two-col { grid-template-columns: 1fr !important; }
+
+  /* Method selector 2-col on mobile */
+  #method-selector { grid-template-columns: 1fr 1fr !important; }
+
+  /* Auth box full width */
+  .auth-box { width: 100%; max-width: 420px; padding: 24px 20px; }
+  #auth-page { padding: 12px; align-items: flex-start; padding-top: 40px; }
+
+  /* Cards */
+  .card { border-radius: 8px; }
+  .tab-btn { padding: 6px 8px; font-size: 7px; }
+
+  /* Gauge smaller on mobile */
+  #gauge-svg { width: 140px !important; }
+
+  /* Textarea heights */
+  .arabic-input { min-height: 100px !important; font-size: 15px !important; }
+
+  /* Keys page */
+  .key-row { flex-wrap: wrap; gap: 6px; }
+  .key-row > div:first-child { flex-basis: 100%; }
+  .key-row .btn { font-size: 7.5px; padding: 3px 7px; }
+
+  /* Log table scroll */
+  .card > div { overflow-x: auto; }
+  .log-table { font-size: 10px; min-width: 500px; }
+
+  /* Settings */
+  .settings-row { flex-wrap: wrap; gap: 6px; }
+  .settings-row input, .settings-row .toggle-group { width: 100% !important; }
+
+  /* Batch detail grid */
+  .batch-detail-grid { grid-template-columns: 1fr 1fr !important; }
+
+  /* Install prompt */
+  #install-prompt {
+    position: fixed; bottom: 80px; left: 12px; right: 12px;
+    background: var(--s1); border: 1px solid var(--ac);
+    border-radius: 10px; padding: 14px 16px; z-index: 999;
+    box-shadow: 0 4px 24px rgba(0,204,255,0.2);
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-grid { grid-template-columns: 1fr 1fr !important; font-size: 11px; }
+  .stat-value { font-size: 20px !important; }
+  .auth-box { padding: 20px 16px; }
+  .page { padding: 10px !important; }
+}
+
+/* iPad landscape — 3-col stat */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .sidebar { width: 180px; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .charts-row { grid-template-columns: 1fr; }
+}
+
+/* PWA installed mode — hide install prompt */
+@media (display-mode: standalone) {
+  #install-prompt { display: none !important; }
+  body { -webkit-user-select: none; user-select: none; }
+  .arabic-input, input, textarea { -webkit-user-select: text; user-select: text; }
+}
+
+/* Safe area for notched phones */
+.sidebar, .main { padding-left: env(safe-area-inset-left); }
+.sidebar { padding-right: env(safe-area-inset-right); }
+
+/* Smooth scrolling everywhere */
+* { -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+button, .nav-item, .hist-item, .key-item { -webkit-tap-highlight-color: transparent; }
+
+/* Install prompt */
+#install-prompt { display: none; }
+
+</style>
+</head>
+<body>
+
+<!-- ════════════════ AUTH PAGE ════════════════ -->
+
+<!-- PWA Install Prompt -->
+<div id="install-prompt">
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="/icons/icon-72.png" style="width:40px;height:40px;border-radius:8px" alt="ATSP"/>
+    <div style="flex:1">
+      <div style="font-size:12px;font-weight:600;color:var(--t0)">Install ATSP</div>
+      <div style="font-size:10px;color:var(--t2)">Add to home screen for quick access</div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-ghost btn-sm" onclick="dismissInstall()" style="padding:4px 8px">Not now</button>
+      <button class="btn btn-primary btn-sm" onclick="doInstall()" style="padding:4px 10px">Install</button>
+    </div>
+  </div>
+</div>
+
+<div id="auth-page">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <span class="icon">🔐</span>
+      <div class="brand">ATSP</div>
+      <div class="tagline">Arabic Text Steganography Platform</div>
+    </div>
+    <div class="auth-title" id="auth-title">Welcome back</div>
+    <div id="auth-err" class="err-msg hidden"></div>
+    <div id="name-field" class="form-group hidden">
+      <label>DISPLAY NAME</label>
+      <input id="inp-name" type="text" placeholder="Choose a unique display name" maxlength="32"/>
+      <div style="font-size:9px;color:var(--t3);margin-top:3px">Must be unique — 2–32 characters</div>
+    </div>
+    <div class="form-group">
+      <label>EMAIL</label>
+      <input id="inp-email" type="email" placeholder="analyst@example.com"/>
+    </div>
+    <div class="form-group">
+      <label>PASSWORD</label>
+      <input id="inp-pass" type="password" placeholder="Password"/>
+    </div>
+    <button class="btn btn-primary" id="auth-btn" onclick="submitAuth()" style="width:100%;justify-content:center">Continue</button>
+    <div class="auth-demo"><span style="color:var(--t1)">Demo: </span>test@atsp.ai / password123 (auto-created)</div>
+    <div class="auth-toggle" id="auth-toggle">
+      New here? <a onclick="toggleAuthMode()">Create account</a>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ APP SHELL ════════════════ -->
+<div id="app-shell">
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-header">
+      <div class="sb-brand">ATSP</div>
+      <div class="sb-sub">Steganography Platform</div>
+    </div>
+    <nav>
+      <div class="nav-item active" onclick="navigate('dash')"><span class="nav-icon">⊞</span><span class="nav-label">Dashboard</span></div>
+      <div class="nav-item" onclick="navigate('analyze')"><span class="nav-icon">◎</span><span class="nav-label">Analyze</span></div>
+      <div class="nav-item" onclick="navigate('encrypt')"><span class="nav-icon">⊕</span><span class="nav-label">Encrypt</span></div>
+      <div class="nav-item" onclick="navigate('decrypt')"><span class="nav-icon">⊖</span><span class="nav-label">Decrypt</span></div>
+      <div class="nav-item" onclick="navigate('history')"><span class="nav-icon">≡</span><span class="nav-label">History</span></div>
+      <div class="nav-item" onclick="navigate('keys')"><span class="nav-icon">⌘</span><span class="nav-label">Keys</span></div>
+      <div class="nav-item" onclick="navigate('logs')"><span class="nav-icon">▤</span><span class="nav-label">Logs</span></div>
+      <div class="nav-item" onclick="navigate('settings')"><span class="nav-icon">◈</span><span class="nav-label">Settings</span></div>
+      <div class="nav-item hidden" id="nav-admin" onclick="navigate('admin')"><span class="nav-icon">⊛</span><span class="nav-label">Admin</span></div>
+    </nav>
+    <div class="sb-footer">
+      <div class="sb-controls">
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">☀</button>
+        <button class="icon-btn" onclick="toggleLang()" title="Toggle language">عر</button>
+      </div>
+      <div class="sb-user" id="sb-username"></div>
+      <div class="sb-role" id="sb-role">ANALYST</div>
+      <button class="logout-btn" onclick="doLogout()">Sign Out ↗</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">DASHBOARD</div>
+      <div class="topbar-right">
+        <span id="topbar-user" style="font-size:10px;color:var(--t2)"></span>
+        <span class="badge" id="topbar-role" style="background:var(--ac)15;color:var(--ac)">ANALYST</span>
+      </div>
+    </div>
+    <div class="main-body">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dash">
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">TOTAL ANALYSES</div><div class="stat-value" id="stat-total" style="color:var(--ac)">0</div></div>
+          <div class="stat-card"><div class="stat-label">THREATS FOUND</div><div class="stat-value" id="stat-threats" style="color:var(--err)">0</div></div>
+          <div class="stat-card"><div class="stat-label">ENCRYPTED TEXTS</div><div class="stat-value" id="stat-enc" style="color:var(--pur)">0</div></div>
+          <div class="stat-card"><div class="stat-label">ACTIVE KEYS</div><div class="stat-value" id="stat-keys" style="color:var(--ok)">0</div></div>
+        </div>
+        <div class="charts-row">
+          <div class="card">
+            <div class="card-header">▸ WEEKLY ACTIVITY</div>
+            <div class="card-body"><canvas id="trend-chart" height="150"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">▸ THREAT DISTRIBUTION</div>
+            <div class="card-body"><canvas id="dist-chart" height="150"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">▸ RECENT ACTIVITY</div>
+          <div id="recent-list"><div class="empty-state">No activity yet</div></div>
+        </div>
+      </div>
+
+      <!-- ANALYZE -->
+      <div class="page" id="page-analyze" style="padding:14px">
+        <div class="analyze-grid">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <span>▸ INPUT TEXT</span>
+                <div style="display:flex;gap:4px;align-items:center">
+                  <div class="sample-btns">
+                    <button class="sample-btn" onclick="loadSample(0)">Clean</button>
+                    <button class="sample-btn" onclick="loadSample(1)">Kashida</button>
+                    <button class="sample-btn" onclick="loadSample(2)">ZW Hidden</button>
+                    <button class="sample-btn" onclick="loadSample(3)">Multi</button>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" onclick="clearAnalyze()">Clear</button>
+                </div>
+              </div>
+              <div class="drop-zone" id="drop-zone" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleDrop(event)">
+                <span>📂 Drop file here · TXT, DOCX, PDF</span>
+                <label style="font-size:8.5px;padding:2px 9px;background:var(--s3);border:1px solid var(--br);border-radius:4px;color:var(--t1);cursor:pointer">Browse<input type="file" accept=".txt,.pdf,.docx" style="display:none;width:auto;padding:0;border:none" onchange="handleFileInput(event)"/></label>
+              </div>
+              <div id="file-msg" class="file-msg hidden"></div>
+              <textarea id="analyze-text" class="arabic-input" placeholder="Paste Arabic text here for forensic analysis... أدخل النص هنا" oninput="updateCharCount()" onpaste="handlePaste(event,'analyze-text')"></textarea>
+              <div class="input-footer">
+                <span id="char-count" style="font-family:var(--mono)">0 chars</span>
+                <button class="btn btn-primary" id="analyze-btn" onclick="doAnalyze()">▸ Analyze</button>
+              </div>
+            </div>
+
+            <div class="card hidden" id="scan-progress">
+              <div class="card-header">▸ SCANNING IN PROGRESS</div>
+              <div class="card-body">
+                <div class="scan-grid" id="scan-grid"></div>
+              </div>
+            </div>
+
+            <div class="card hidden" id="results-card">
+              <div class="tab-bar" id="results-tabs"></div>
+              <div id="results-content"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card" id="gauge-card" style="padding:12px 10px;text-align:center">
+              <div style="font-size:7.5px;letter-spacing:3px;color:var(--t2);margin-bottom:4px;font-family:var(--mono)">▸ THREAT SCORE</div>
+              <div class="gauge-wrap">
+                <svg id="gauge-svg" viewBox="0 0 200 100" style="width:180px;overflow:visible">
+                  <defs><filter id="gf"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+                  <path d="M30,100 A70,70 0 0,1 170,100" fill="none" stroke="var(--s3)" stroke-width="10"/>
+                  <path id="gauge-arc" d="M30,100 A70,70 0 0,1 170,100" fill="none" stroke="var(--ok)" stroke-width="10" stroke-dasharray="0 220" stroke-linecap="round" style="filter:url(#gf);transition:stroke-dasharray 1.1s cubic-bezier(.34,1.56,.64,1),stroke .5s"/>
+                  <text id="gauge-pct" x="100" y="88" text-anchor="middle" fill="var(--ok)" font-size="26" font-family="monospace" font-weight="bold" style="filter:url(#gf)">0%</text>
+                </svg>
+                <div class="gauge-label" id="gauge-label" style="color:var(--ok)">AWAITING INPUT</div>
+              </div>
+              <div id="gauge-anomalies" class="hidden" style="margin-top:6px;padding:4px 10px;border-radius:5px;font-size:9px;letter-spacing:1px;font-family:var(--mono)"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span>▸ AI FORENSIC ANALYSIS</span>
+                <span id="ai-status" style="font-size:8px;font-family:var(--mono)"></span>
+              </div>
+              <div class="card-body" id="ai-panel" style="max-height:290px;overflow-y:auto">
+                <div style="color:var(--t2);font-size:10px;text-align:center;padding:10px 0">Run analysis to activate AI</div>
+              </div>
+            </div>
+
+            <div class="card hidden" id="qs-card" style="padding:9px 10px">
+              <div style="font-size:7.5px;letter-spacing:2.5px;color:var(--t2);margin-bottom:6px;font-family:var(--mono)">▸ QUICK STATS</div>
+              <div class="qs-grid" id="qs-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENCRYPT -->
+      <div class="page" id="page-encrypt" style="padding:18px;max-width:820px">
+        <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:4px">Encrypt &amp; Embed</div>
+        <div style="font-size:9.5px;color:var(--t2);margin-bottom:16px;line-height:1.6">The encrypted message is invisibly embedded inside the Arabic cover text using AES-256-GCM + ZWJ/ZWNJ zero-width binary encoding.</div>
+        <div id="enc-err" class="err-msg hidden"></div>
+        <div class="two-col">
+          <div><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">ARABIC COVER TEXT</label>
+            <textarea id="enc-cover" class="arabic-input" placeholder="أدخل النص العربي الغلاف هنا..." style="min-height:160px" onpaste="handlePaste(event,'enc-cover')"></textarea></div>
+          <div><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">SECRET MESSAGE</label>
+            <textarea id="enc-secret" placeholder="Your secret message..." style="min-height:160px"></textarea></div>
+        </div>
+        <div class="two-col">
+          <div><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">KEY / PASSWORD</label>
+            <select id="enc-keysel" onchange="toggleEncPw()"><option value="password">Use password</option></select></div>
+          <div id="enc-pw-wrap"><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">ENCRYPTION PASSWORD</label>
+            <input id="enc-pw" type="password" placeholder="Strong password..."/></div>
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">EMBEDDING METHOD</label>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px" id="method-selector">
+            <button onclick="selectMethod('zwj')"   id="meth-zwj"        class="btn btn-primary btn-sm active-method" style="justify-content:center">ZWJ / ZWNJ</button>
+            <button onclick="selectMethod('kashida')"id="meth-kashida"   class="btn btn-ghost  btn-sm" style="justify-content:center">Kashida</button>
+            <button onclick="selectMethod('diacritics')" id="meth-diacritics" class="btn btn-ghost btn-sm" style="justify-content:center">Diacritics</button>
+            <button onclick="selectMethod('whitespace')" id="meth-whitespace" class="btn btn-ghost btn-sm" style="justify-content:center">Whitespace</button>
+          </div>
+          <div id="method-desc" style="margin-top:5px;padding:6px 10px;background:var(--s2);border-radius:5px;font-size:9.5px;color:var(--t1);line-height:1.5"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <button class="btn btn-primary" onclick="doEncrypt()">⊕ Encrypt &amp; Embed</button>
+          <button class="btn btn-ghost" onclick="clearEncrypt()">Clear</button>
+        </div>
+        <div class="card hidden" id="enc-result">
+          <div class="card-header"><span>▸ STEGO OUTPUT</span><button class="btn btn-success btn-sm" onclick="copyStego()">Copy</button></div>
+          <div id="enc-output" style="padding:12px 14px;direction:rtl;font-family:'Noto Sans Arabic',serif;font-size:15px;line-height:2.2;color:var(--t0);min-height:60px;word-break:break-word"></div>
+          <div id="enc-info" style="padding:5px 14px;border-top:1px solid var(--br);font-size:9px;color:var(--t2);font-family:var(--mono)"></div>
+        </div>
+      </div>
+
+      <!-- DECRYPT -->
+      <div class="page" id="page-decrypt" style="padding:18px;max-width:700px">
+        <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:4px">Extract &amp; Decrypt</div>
+        <div style="font-size:9.5px;color:var(--t2);margin-bottom:16px;line-height:1.6">Paste the steganographic Arabic text below to extract and decrypt the hidden message using AES-256-GCM.</div>
+        <div id="dec-err" class="err-msg hidden"></div>
+        <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">STEGO TEXT (ARABIC)</label>
+        <textarea id="dec-stego" class="arabic-input" placeholder="الصق النص العربي المُخفِّر هنا..." style="min-height:160px;margin-bottom:12px" onpaste="handlePaste(event,'dec-stego')"></textarea>
+        <div class="two-col" style="margin-bottom:12px">
+          <div><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">KEY / PASSWORD</label>
+            <select id="dec-keysel" onchange="toggleDecPw()"><option value="password">Use password</option></select></div>
+          <div id="dec-pw-wrap"><label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">DECRYPTION PASSWORD</label>
+            <input id="dec-pw" type="password" placeholder="Decryption password"/></div>
+        </div>
+        <button class="btn btn-primary" onclick="doDecrypt()">⊖ Extract &amp; Decrypt</button>
+        <div class="card hidden" id="dec-result" style="margin-top:14px">
+          <div class="card-header"><span>▸ DECRYPTED MESSAGE</span><span class="badge" style="background:var(--ok)15;color:var(--ok)">SUCCESS</span><span id="dec-method-badge" style="display:none;font-size:9px;padding:2px 8px;border-radius:3px;background:var(--ac)15;color:var(--ac);font-family:var(--mono)"></span></div>
+          <div id="dec-output" style="padding:14px 16px;font-size:15px;color:var(--t0);line-height:1.7;word-break:break-word"></div>
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="page" id="page-history" style="padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div>
+            <div style="font-size:16px;font-weight:600;color:var(--t0)">Analysis History</div>
+            <div id="hist-count" style="font-size:9.5px;color:var(--t2);margin-top:2px">0 entries</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="clearHistory()">Clear All</button>
+        </div>
+        <div id="hist-list"><div class="empty-state">No history yet</div></div>
+      </div>
+
+      <!-- KEYS -->
+      <div class="page" id="page-keys" style="padding:18px;max-width:900px">
+        <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:14px">Key Manager</div>
+        <div class="card" style="padding:14px 16px;margin-bottom:14px">
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <div style="flex:1">
+              <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">KEY NAME</label>
+              <input id="key-name" placeholder="e.g. Forensics Key 1"/>
+            </div>
+            <div>
+              <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">ALGORITHM</label>
+              <div style="padding:8px 12px;border:1px solid var(--br);border-radius:6px;background:var(--s2);color:var(--t1);font-size:var(--fs)">AES-256-GCM</div>
+            </div>
+            <button class="btn btn-primary" onclick="generateKey()">⌘ Generate Key</button>
+          </div>
+        </div>
+        <div id="keys-list"><div class="empty-state">No keys yet</div></div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="page" id="page-logs" style="padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div style="font-size:16px;font-weight:600;color:var(--t0)">System Logs</div>
+          <div style="display:flex;gap:5px">
+            <select id="log-level-filter" onchange="loadLogs()" style="width:auto;padding:4px 8px;font-size:10px">
+              <option value="">All Levels</option>
+              <option value="INFO">INFO</option>
+              <option value="WARNING">WARNING</option>
+              <option value="ERROR">ERROR</option>
+              <option value="DEBUG">DEBUG</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="loadLogs()">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="logs-content" style="max-height:calc(100vh - 180px);overflow-y:auto">
+            <div class="empty-state">Loading logs...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="page" id="page-settings" style="padding:18px;max-width:700px">
+        <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:14px">Settings</div>
+        <div class="settings-section">
+          <div class="settings-row">
+            <span class="settings-label">Theme</span>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="theme-dark-btn" onclick="setTheme('dark')">Dark</button>
+              <button class="toggle-btn" id="theme-light-btn" onclick="setTheme('light')">Light</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Language</span>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="lang-en-btn" onclick="setLang('en')">English</button>
+              <button class="toggle-btn" id="lang-ar-btn" onclick="setLang('ar')">العربية</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">PROFILE</div>
+          <div class="settings-row">
+            <span class="settings-label">Display Name</span>
+            <input id="s-name" style="width:220px" maxlength="32" placeholder="Unique display name"/>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Email</span>
+            <span id="s-email" style="font-size:12px;color:var(--t2);font-family:var(--mono)"></span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">AI CONFIGURATION</div>
+          <div class="settings-row">
+            <span class="settings-label">Anthropic API Key</span>
+            <input id="s-apikey" type="password" placeholder="sk-ant-..." style="width:220px"/>
+          </div>
+          <div style="padding:4px 0 10px;font-size:10px;color:var(--t2)">Used for AI forensic commentary on analyzed texts</div>
+        </div>
+        <div class="settings-section" style="margin-bottom:14px">
+          <div class="settings-section-title">DATA &amp; PERSISTENCE</div>
+          <div class="settings-row"><span class="settings-label">Data location</span><span id="s-dbloc" style="font-size:10px;color:var(--t2);font-family:var(--mono)">~/.atsp/atsp.db</span></div>
+          <div class="settings-row"><span class="settings-label">Database size</span><span id="s-dbsize" style="font-size:11px;color:var(--ac);font-family:var(--mono)">—</span></div>
+          <div class="settings-row"><span class="settings-label">Integrity check</span><span id="s-dbint" style="font-size:11px;font-family:var(--mono)">—</span></div>
+          <div class="settings-row"><span class="settings-label">Saved backups</span><span id="s-dbbk" style="font-size:11px;color:var(--t1);font-family:var(--mono)">—</span></div>
+          <div style="padding:8px 0 10px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="createBackup()">💾 Backup Now</button>
+            <button class="btn btn-ghost btn-sm" onclick="exportData()">⬇ Export My Data (JSON)</button>
+            <span id="bk-msg" style="font-size:10px;color:var(--t2);font-family:var(--mono);align-self:center"></span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-primary" onclick="saveSettings()">Save Changes</button>
+          <span id="settings-saved" class="hidden" style="font-size:10px;color:var(--ok);font-family:var(--mono)">✓ Saved!</span>
+        </div>
+      </div>
+
+
+      <!-- ADMIN PANEL -->
+      <div class="page" id="page-admin" style="padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div>
+            <div style="font-size:16px;font-weight:600;color:var(--t0)">Admin Panel</div>
+            <div style="font-size:9.5px;color:var(--t2);margin-top:2px">Platform-wide statistics and user management</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="loadAdmin()">↻ Refresh</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px" id="admin-stats-grid">
+          <div class="stat-card"><div class="stat-label">TOTAL USERS</div><div class="stat-value" id="adm-users" style="color:var(--ac)">—</div></div>
+          <div class="stat-card"><div class="stat-label">TOTAL ANALYSES</div><div class="stat-value" id="adm-analyses" style="color:var(--ok)">—</div></div>
+          <div class="stat-card"><div class="stat-label">ENCRYPTIONS</div><div class="stat-value" id="adm-encrypts" style="color:var(--pur)">—</div></div>
+          <div class="stat-card"><div class="stat-label">ACTIVE KEYS</div><div class="stat-value" id="adm-keys" style="color:var(--warn)">—</div></div>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-header">▸ VERDICT DISTRIBUTION (ALL USERS)</div>
+          <div class="card-body"><canvas id="admin-verdict-chart" height="120"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">▸ REGISTERED USERS</div>
+          <div id="admin-users-table" style="max-height:420px;overflow-y:auto">
+            <div class="empty-state">Loading…</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- main-body -->
+  </div><!-- main -->
+</div><!-- shell -->
+</div><!-- app-shell -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+// ════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════
+const API = '';  // relative to same origin
+let SESSION = null;
+let CURRENT_ANALYSIS = null;
+let TREND_CHART = null;
+let DIST_CHART  = null;
+const SAMPLES = [
+  "الجمال في اللغة العربية يكمن في غنى مفرداتها وعمق معانيها. تُعدّ العربية من أكثر اللغات ثراءً في العالم.",
+  "الجمـال في اللـغة العربيـة يكـمن في غنـى مفـرداتها وعمـق معانيـها.",
+  "الجمال\u200b\u200c\u200d في\u200b\u200c اللغة\u200d\u200b العربية\u200c\u200d يكمن.",
+  "الجمـال\u200b في\u200c اللـغة\u200d العربيـة\u200e يكـمن\u200f نور\u0640يضيء\u0640العقول\u200c."
+];
+const ENGINE_NAMES = ["Zero-Width","Kashida","Diacritics","Unicode Variants","Entropy","Homoglyphs","Whitespace","Script Mix"];
+const SEV_COL = {HIGH:"#e53535",MEDIUM:"#e09000",LOW:"#3a7fdd"};
+const INV_CPS = new Set([0x200b,0x200c,0x200d,0x200e,0x200f,0xfeff,0x2060]);
+
+// ════════════════════════════════════════════════
+// API HELPERS
+// ════════════════════════════════════════════════
+async function apiCall(method, path, body=null) {
+  const opts = {method, headers:{"Content-Type":"application/json"}};
+  if (SESSION) opts.headers["Authorization"] = "Bearer " + SESSION.token;
+  if (body)    opts.body = JSON.stringify(body);
+  const r = await fetch(API + path, opts);
+  if (r.status === 401) { doLogout(); return null; }
+  return r.json().catch(() => null);
+}
+
+// ════════════════════════════════════════════════
+// AUTH
+// ════════════════════════════════════════════════
+let authMode = "login";
+function toggleAuthMode() {
+  authMode = authMode === "login" ? "register" : "login";
+  document.getElementById("auth-title").textContent = authMode === "login" ? "Welcome back" : "Create account";
+  document.getElementById("auth-toggle").innerHTML = authMode === "login"
+    ? 'New here? <a onclick="toggleAuthMode()">Create account</a>'
+    : 'Already have an account? <a onclick="toggleAuthMode()">Sign in</a>';
+  document.getElementById("name-field").classList.toggle("hidden", authMode === "login");
+  hideErr("auth-err");
+}
+
+async function submitAuth() {
+  const email = document.getElementById("inp-email").value.trim();
+  const pw    = document.getElementById("inp-pass").value;
+  const name  = document.getElementById("inp-name").value.trim();
+  if (!email || !pw) return;
+  const path = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+  const body = {email, password: pw};
+  if (authMode === "register") body.name = name;
+  const r = await apiCall("POST", path, body);
+  if (!r) return;
+  if (r.error) { showErr("auth-err", r.error); return; }
+  SESSION = r.user;
+  localStorage.setItem("atsp_session", JSON.stringify(r.user));
+  bootApp();
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && document.getElementById("auth-page").style.display !== "none") submitAuth();
+});
+
+function doLogout() {
+  apiCall("POST", "/api/auth/logout");
+  SESSION = null;
+  localStorage.removeItem("atsp_session");
+  document.getElementById("app-shell").style.display = "none";
+  document.getElementById("auth-page").style.display = "flex";
+}
+
+// ════════════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════════════
+function bootApp() {
+  document.getElementById("auth-page").style.display = "none";
+  document.getElementById("app-shell").style.display = "block";
+  document.getElementById("sb-username").textContent = SESSION.name || SESSION.email;
+  document.getElementById("sb-role").textContent = (SESSION.role || "analyst").toUpperCase();
+  document.getElementById("topbar-user").textContent = SESSION.name || SESSION.email;
+  document.getElementById("topbar-role").textContent = (SESSION.role || "analyst").toUpperCase();
+  document.getElementById("s-name").value  = SESSION.name || "";
+  document.getElementById("s-email").textContent = SESSION.email || "";
+  loadDashboard();
+  loadKeys();
+  if (SESSION.theme === "light") document.body.classList.add("light");
+}
+
+window.addEventListener("load", () => {
+  const s = localStorage.getItem("atsp_session");
+  if (s) try { SESSION = JSON.parse(s); bootApp(); } catch {}
+});
+
+// ════════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════════
+function navigate(page) {
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  const nav = [...document.querySelectorAll(".nav-item")].find(n => n.getAttribute("onclick")?.includes("'"+page+"'"));
+  if (nav) nav.classList.add("active");
+  const pg = document.getElementById("page-"+page);
+  if (pg) pg.classList.add("active");
+  const TITLES = {dash:"DASHBOARD",analyze:"DETECTION ANALYZER",encrypt:"ENCRYPT & EMBED",decrypt:"EXTRACT & DECRYPT",history:"ANALYSIS HISTORY",keys:"KEY MANAGER",logs:"SYSTEM LOGS",settings:"SETTINGS"};
+  document.getElementById("topbar-title").textContent = TITLES[page] || page.toUpperCase();
+  if (page === "history") loadHistory();
+  if (page === "logs")    loadLogs();
+  if (page === "dash")    loadDashboard();
+}
+
+// ════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════
+async function loadDashboard() {
+  const stats = await apiCall("GET", "/api/stats");
+  if (!stats) return;
+  document.getElementById("stat-total").textContent   = stats.total   || 0;
+  document.getElementById("stat-threats").textContent = stats.threats || 0;
+  document.getElementById("stat-enc").textContent     = stats.encrypted || 0;
+  document.getElementById("stat-keys").textContent    = stats.keys    || 0;
+
+  // Trend chart
+  const tDays  = (stats.trend||[]).map(r => r.day?.slice(5) || "—");
+  const tCounts = (stats.trend||[]).map(r => r.cnt || 0);
+  if (TREND_CHART) TREND_CHART.destroy();
+  const tc = document.getElementById("trend-chart").getContext("2d");
+  TREND_CHART = new Chart(tc, {
+    type:"line", data:{labels:tDays,datasets:[{label:"Analyses",data:tCounts,borderColor:"#00ccff",backgroundColor:"#00ccff22",fill:true,tension:.4,pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:"#3a6090",font:{size:9}},grid:{color:"#162040"}},y:{ticks:{color:"#3a6090",font:{size:9}},grid:{color:"#162040"}}}}
+  });
+
+  // Distribution chart
+  const DCOLS = {CLEAN:"#00d888",LOW:"#3a7fdd",MEDIUM:"#f0a000",HIGH:"#e53535",CRITICAL:"#8b0000"};
+  const dLabels = (stats.distribution||[]).map(r => r.verdict);
+  const dData   = (stats.distribution||[]).map(r => r.cnt);
+  const dColors = dLabels.map(l => DCOLS[l] || "#888");
+  if (DIST_CHART) DIST_CHART.destroy();
+  const dc = document.getElementById("dist-chart").getContext("2d");
+  DIST_CHART = new Chart(dc, {
+    type:"doughnut", data:{labels:dLabels,datasets:[{data:dData,backgroundColor:dColors,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#7aa8d8",font:{size:9},boxWidth:10}}}}
+  });
+
+  // Recent
+  const hist = await apiCall("GET", "/api/history");
+  renderRecent((hist||{}).items||[]);
+}
+
+function renderRecent(items) {
+  const el = document.getElementById("recent-list");
+  if (!items.length) { el.innerHTML = '<div class="empty-state">No activity yet</div>'; return; }
+  el.innerHTML = items.slice(0,10).map(h => {
+    const col = h.verdict==="HIGH"?"var(--err)":h.verdict==="MEDIUM"?"var(--warn)":"var(--ok)";
+    const score = h.final_score != null ? Math.round(h.final_score*100)+"%" : "";
+    return `<div class="recent-item">
+      <span style="color:var(--ac)">◎</span>
+      <div class="recent-preview">Analysis ${h.id.slice(0,8).toUpperCase()}</div>
+      ${h.verdict ? `<span class="badge" style="background:${col}15;color:${col}">${h.verdict}</span>` : ""}
+      ${score ? `<span style="font-size:11px;color:${col};font-family:var(--mono);font-weight:700">${score}</span>` : ""}
+      <span class="recent-ts">${h.created_at||""}</span>
+    </div>`;
+  }).join("");
+}
+
+// ════════════════════════════════════════════════
+// ANALYZE
+// ════════════════════════════════════════════════
+function loadSample(i) { document.getElementById("analyze-text").value = SAMPLES[i]; updateCharCount(); }
+function updateCharCount() {
+  const t = document.getElementById("analyze-text").value;
+  document.getElementById("char-count").textContent = [...t].length.toLocaleString() + " chars";
+}
+function clearAnalyze() {
+  document.getElementById("analyze-text").value = "";
+  updateCharCount();
+  ["scan-progress","results-card","qs-card"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  document.getElementById("gauge-anomalies").classList.add("hidden");
+  updateGauge(0, "AWAITING INPUT", "var(--ok)");
+  document.getElementById("ai-panel").innerHTML = '<div style="color:var(--t2);font-size:10px;text-align:center;padding:10px 0">Run analysis to activate AI</div>';
+  document.getElementById("ai-status").textContent = "";
+}
+function handlePaste(e, id) {
+  e.preventDefault();
+  document.getElementById(id).value = e.clipboardData.getData("text/plain");
+  if (id === "analyze-text") updateCharCount();
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("drop-zone").classList.remove("drag-over");
+  const f = e.dataTransfer.files[0];
+  if (f) readFile(f);
+}
+function handleFileInput(e) { const f = e.target.files[0]; if (f) readFile(f); }
+function readFile(f) {
+  const msg = document.getElementById("file-msg");
+  msg.classList.remove("hidden");
+  msg.style.color = "var(--t2)";
+  msg.textContent = "Loading " + f.name + "…";
+  const rd = new FileReader();
+  rd.onload = ev => {
+    document.getElementById("analyze-text").value = ev.target.result;
+    updateCharCount();
+    msg.style.color = "var(--ok)";
+    msg.textContent = "✓ " + f.name;
+  };
+  rd.onerror = () => { msg.style.color = "var(--err)"; msg.textContent = "Error reading file."; };
+  rd.readAsText(f, "utf-8");
+}
+
+function updateGauge(score, label, col) {
+  const ARC = 220;
+  const dash = score * ARC;
+  document.getElementById("gauge-arc").setAttribute("stroke-dasharray", dash + " " + ARC);
+  document.getElementById("gauge-arc").setAttribute("stroke", col);
+  document.getElementById("gauge-pct").textContent = Math.round(score*100) + "%";
+  document.getElementById("gauge-pct").setAttribute("fill", col);
+  document.getElementById("gauge-label").textContent = label;
+  document.getElementById("gauge-label").style.color = col;
+}
+
+async function doAnalyze() {
+  const text = document.getElementById("analyze-text").value.trim();
+  if (!text) return;
+  const btn = document.getElementById("analyze-btn");
+  btn.disabled = true;
+  btn.textContent = "Scanning…";
+  document.getElementById("scan-progress").classList.remove("hidden");
+  document.getElementById("results-card").classList.add("hidden");
+  document.getElementById("qs-card").classList.add("hidden");
+  document.getElementById("gauge-anomalies").classList.add("hidden");
+  document.getElementById("ai-status").textContent = "";
+
+  // Animate scan dots
+  const grid = document.getElementById("scan-grid");
+  grid.innerHTML = ENGINE_NAMES.map((n,i) => `<div class="scan-item" id="si-${i}"><div class="scan-dot" id="sd-${i}" style="background:var(--s4)"></div><span class="scan-name">${n}</span></div>`).join("");
+  let dotIdx = 0;
+  const dotInterval = setInterval(() => {
+    if (dotIdx > 0) { document.getElementById("sd-"+(dotIdx-1)).style.background="var(--ok)"; document.getElementById("si-"+(dotIdx-1)).className="scan-item done"; }
+    if (dotIdx < ENGINE_NAMES.length) { document.getElementById("sd-"+dotIdx).style.background="var(--ac)"; document.getElementById("si-"+dotIdx).className="scan-item active"; }
+    dotIdx++;
+    if (dotIdx > ENGINE_NAMES.length) clearInterval(dotInterval);
+  }, 200);
+
+  const result = await apiCall("POST", "/api/analyze", {text});
+  clearInterval(dotInterval);
+  ENGINE_NAMES.forEach((_, i) => { document.getElementById("sd-"+i).style.background="var(--ok)"; });
+  btn.disabled = false;
+  btn.textContent = "▸ Analyze";
+  document.getElementById("scan-progress").classList.add("hidden");
+
+  if (!result || result.error) {
+    alert(result?.error || "Analysis failed.");
+    return;
+  }
+
+  CURRENT_ANALYSIS = result;
+  renderResults(result, text);
+
+  // AI
+  document.getElementById("ai-status").textContent = "Processing…";
+  document.getElementById("ai-status").style.color = "var(--ac)";
+  document.getElementById("ai-panel").innerHTML = "<div style='color:var(--t2);font-size:9px;padding:8px'>" +
+    ["Connecting...","Analyzing features...","Running model..."].map(s=>"<div style='padding:2px 0'>▸ "+s+"</div>").join("") + "</div>";
+  // Poll for AI result via re-fetch
+  if (result.analysis_id) {
+    setTimeout(async () => {
+      const full = await apiCall("GET", "/api/analysis/" + result.analysis_id);
+      if (full && full.ai_commentary && Object.keys(full.ai_commentary||{}).length > 0) {
+        renderAI(full.ai_commentary);
+      } else {
+        document.getElementById("ai-status").textContent = "N/A (add API key in Settings)";
+        document.getElementById("ai-status").style.color = "var(--t2)";
+        document.getElementById("ai-panel").innerHTML = '<div style="color:var(--t2);font-size:10px;padding:8px">Add your Anthropic API key in Settings for AI analysis.</div>';
+      }
+    }, 1500);
+  }
+}
+
+function renderResults(r, text) {
+  const score   = r.score || 0;
+  const verdict = r.verdict || "CLEAN";
+  const col     = score > 0.7 ? "var(--err)" : score > 0.4 ? "var(--warn)" : "var(--ok)";
+  updateGauge(score, verdict + " RISK", col);
+
+  const anom = document.getElementById("gauge-anomalies");
+  anom.textContent = (r.anomaly_count||r.all_anomalies?.length||0) + " anomalies detected";
+  anom.style.background = col.replace("var","").replace("(","").replace(")","") + "11";
+  anom.style.border = "1px solid " + col + "33";
+  anom.style.color  = col;
+  anom.classList.remove("hidden");
+
+  // Quick stats
+  const tech = r.techniques || [];
+  const ka   = tech.find(t=>t.id==="kashida") || {};
+  const st   = tech.find(t=>t.id==="stat")    || {};
+  document.getElementById("qs-grid").innerHTML = [
+    {l:"Anomalies", v:(r.anomaly_count||r.all_anomalies?.length||0), c:(r.anomaly_count||0)>0?"var(--err)":"var(--ok)"},
+    {l:"HIGH Sev.", v:(r.all_anomalies||[]).filter(a=>(a.sev||a.severity)==="HIGH").length, c:"var(--err)"},
+    {l:"Entropy",   v:st.entropy||"?", c:"var(--ac)"},
+    {l:"Payloads",  v:(r.payloads||[]).length, c:"var(--warn)"},
+    {l:"Kashida",   v:ka.count||0, c:"#4488ee"},
+    {l:"Removed",   v:text.length-(r.clean||"").length, c:"var(--ok)"},
+  ].map(({l,v,c}) => `<div class="qs-cell"><div class="qs-label">${l}</div><div class="qs-val" style="color:${c}">${v}</div></div>`).join("");
+  document.getElementById("qs-card").classList.remove("hidden");
+
+  // Build tabs
+  const TABS = ["Overview","Heatmap","Diff","Payload","Annotated","Char Map","Characters","Cleaned"];
+  const tabBar  = document.getElementById("results-tabs");
+  const tabCont = document.getElementById("results-content");
+  tabBar.innerHTML = TABS.map((lbl,i) => {
+    const extra = i===3 && r.payloads?.length ? ` (${r.payloads.length})` : "";
+    return `<button class="tab-btn${i===0?" active":""}" onclick="switchTab(${i})">${lbl.toUpperCase()}${extra}</button>`;
+  }).join("");
+  tabCont.innerHTML = TABS.map((_,i) => `<div class="tab-pane${i===0?" active":""}" id="tp-${i}"></div>`).join("");
+
+  renderOverview(r, tech);
+  renderHeatmap(r);
+  renderDiff(text, r.clean||"", r.all_anomalies||[]);
+  renderPayload(r.payloads||[]);
+  renderAnnotated(text, r.all_anomalies||[]);
+  renderCharMap(text, r.all_anomalies||[]);
+  renderCharTable(r.all_anomalies||[]);
+  renderClean(r.clean||"", text);
+
+  document.getElementById("results-card").classList.remove("hidden");
+
+  // Report button
+  if (r.analysis_id) {
+    const existing = document.getElementById("report-btn-wrap");
+    if (existing) existing.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "report-btn-wrap";
+    wrap.style.cssText = "padding:8px 14px;border-top:1px solid var(--br);display:flex;gap:8px";
+    wrap.innerHTML = `<a href="/api/report/${r.analysis_id}?token=${SESSION?.token||''}" target="_blank" class="btn btn-success btn-sm">📄 Open Forensic Report</a><a href="/api/report/${r.analysis_id}/pdf?token=${SESSION?.token||''}" target="_blank" class="btn btn-ghost btn-sm">⬇ PDF</a>`;
+    document.getElementById("results-card").appendChild(wrap);
+  }
+}
+
+function switchTab(i) {
+  document.querySelectorAll(".tab-btn").forEach((b,j)=>b.classList.toggle("active",j===i));
+  document.querySelectorAll(".tab-pane").forEach((p,j)=>p.classList.toggle("active",j===i));
+}
+
+function renderOverview(r, tech) {
+  const el = document.getElementById("tp-0");
+  el.innerHTML = tech.map(t => {
+    const pct = Math.round((t.score||0)*100);
+    const col = t.score>0.7?"var(--err)":t.score>0.4?"var(--warn)":t.score>0.08?"var(--ac)":"var(--t2)";
+    const decodedBadge = t.decoded ? `<span class="badge" style="background:var(--warn)15;color:var(--warn)">PAYLOAD</span>` : "";
+    return `<div class="engine-bar" id="eb-${t.id}">
+      <div class="engine-head" onclick="toggleEngine('${t.id}')">
+        <span class="engine-name">${(t.label||t.id).toUpperCase()}</span>
+        <div class="engine-meta">${decodedBadge}<span class="engine-score" style="color:${col}">${pct}%</span><span style="color:var(--t3);font-size:8px" id="ea-${t.id}">▼</span></div>
+      </div>
+      <div class="engine-track"><div class="engine-fill" style="width:${pct}%;background:linear-gradient(90deg,${col}66,${col})"></div></div>
+      <div class="engine-detail">${t.detail||""}</div>
+      <div class="engine-explain hidden" id="ee-${t.id}">${t.detail||""}</div>
+    </div>`;
+  }).join("");
+}
+function toggleEngine(id) {
+  const ex = document.getElementById("ee-"+id);
+  const ar = document.getElementById("ea-"+id);
+  const eb = document.getElementById("eb-"+id);
+  if (ex) { ex.classList.toggle("hidden"); ar.textContent = ex.classList.contains("hidden") ? "▼" : "▲"; eb.classList.toggle("open"); }
+}
+
+function renderHeatmap(r) {
+  const el = document.getElementById("tp-1");
+  const anom = r.all_anomalies || [];
+  const SEG = 50, text_len = r.char_count || 0;
+  const segs = Math.ceil(Math.min(text_len, 3000) / SEG) || 1;
+  const bars = Array.from({length:segs}, (_,i) => {
+    const high = anom.filter(a=>a.pos>=i*SEG&&a.pos<(i+1)*SEG&&(a.sev||a.severity)==="HIGH").length;
+    const med  = anom.filter(a=>a.pos>=i*SEG&&a.pos<(i+1)*SEG&&(a.sev||a.severity)==="MEDIUM").length;
+    return {high, med, pos: i*SEG};
+  });
+  const maxH = Math.max(...bars.map(b=>b.high+b.med), 1);
+  el.innerHTML = `<div style="font-size:8.5px;color:var(--t2);letter-spacing:2px;margin-bottom:8px;font-family:var(--mono)">ANOMALY DENSITY — 50-CHAR SEGMENTS</div>
+  <div style="display:flex;align-items:flex-end;gap:2px;height:100px;padding:4px 0;overflow-x:auto">
+    ${bars.map(b => {
+      const total = b.high+b.med, h = total ? Math.round((total/maxH)*88)+12 : 4;
+      const col   = b.high>0?"var(--err)":b.med>0?"var(--warn)":"var(--s4)";
+      return `<div style="flex:1;min-width:4px;height:${h}px;background:${col};border-radius:2px 2px 0 0;position:relative" title="pos ${b.pos}: ${b.high} HIGH, ${b.med} MEDIUM"></div>`;
+    }).join("")}
+  </div>
+  <div style="display:flex;gap:12px;justify-content:center;margin-top:6px">
+    <span style="font-size:8.5px;color:var(--err);font-family:var(--mono)">■ HIGH</span>
+    <span style="font-size:8.5px;color:var(--warn);font-family:var(--mono)">■ MEDIUM</span>
+  </div>`;
+}
+
+function renderDiff(original, cleaned, anomalies) {
+  const el = document.getElementById("tp-2");
+  const aSet = new Set(anomalies.map(a=>a.pos));
+  let html = `<div style="display:flex;gap:12px;margin-bottom:8px">
+    <span style="font-size:9px;color:var(--err);font-family:var(--mono)">■ REMOVED</span>
+    <span style="font-size:9px;color:var(--t1);font-family:var(--mono)">■ PRESERVED</span>
+    <span style="font-size:9px;color:var(--t2);margin-left:auto;font-family:var(--mono)">${original.length-cleaned.length} chars removed</span>
+  </div><div class="diff-view">`;
+  [...original].forEach((c,i) => {
+    if (!aSet.has(i)) { html += escHtml(c); return; }
+    const cp = c.codePointAt(0);
+    const inner = INV_CPS.has(cp) ? `<span class="diff-invisible">⊗${cp.toString(16).toUpperCase()}</span>` : escHtml(c);
+    html += `<span class="diff-removed">${inner}</span>`;
+  });
+  el.innerHTML = html + "</div>";
+}
+
+function renderPayload(payloads) {
+  const el = document.getElementById("tp-3");
+  if (!payloads.length) { el.innerHTML = '<div style="text-align:center;padding:28px;color:var(--t2);font-size:11px;font-family:var(--mono)">No decodable payloads found.</div>'; return; }
+  el.innerHTML = payloads.map(p => {
+    const col = p.confidence>0.8?"var(--ok)":p.confidence>0.6?"var(--warn)":"var(--err)";
+    return `<div class="payload-item">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+        <span style="color:var(--err);font-size:8.5px;letter-spacing:1px;font-family:var(--mono)">${p.method.toUpperCase()}</span>
+        <span style="font-size:9px;font-family:var(--mono)">CONF: <span style="color:${col}">${Math.round(p.confidence*100)}%</span></span>
+      </div>
+      ${p.bits_sample ? `<div style="font-size:8.5px;color:var(--t2);font-family:var(--mono);margin-bottom:3px;word-break:break-all">BITS: ${p.bits_sample}${p.bits_sample.length>=64?"…":""}</div>` : ""}
+      <div class="payload-decoded">"${escHtml(p.decoded||"")}"</div>
+    </div>`;
+  }).join("");
+}
+
+function renderAnnotated(text, anomalies) {
+  const el = document.getElementById("tp-4");
+  const pMap = new Map();
+  anomalies.forEach(a => { if(!pMap.has(a.pos)) pMap.set(a.pos,[]); pMap.get(a.pos).push(a); });
+  let html = '<div class="anno-view">';
+  [...text].forEach((ch,i) => {
+    const anoms = pMap.get(i);
+    if (!anoms) { html += escHtml(ch); return; }
+    const sev = anoms.find(a=>(a.sev||a.severity)==="HIGH")?"HIGH":anoms.find(a=>(a.sev||a.severity)==="MEDIUM")?"MEDIUM":"LOW";
+    const col = SEV_COL[sev];
+    const cp  = ch.codePointAt(0);
+    const inner = INV_CPS.has(cp) ? `<span style="font-size:7px;font-family:var(--mono);vertical-align:super;background:${col}44;padding:0 2px;border-radius:2px">⊗</span>` : escHtml(ch);
+    const tip = anoms.map(a=>`<div style="color:${SEV_COL[(a.sev||a.severity)||"LOW"]}">[${a.sev||a.severity}] ${a.name} · U+${(a.cp||a.codepoint||0).toString(16).toUpperCase().padStart(4,"0")}</div>`).join("");
+    html += `<span class="anno-char"><span class="anno-highlight" style="background:${col}28;color:${col};border-bottom-color:${col}">${inner}</span><span class="anno-tooltip" style="border:1px solid ${col}">${tip}</span></span>`;
+  });
+  el.innerHTML = html + "</div>";
+}
+
+function renderCharMap(text, anomalies) {
+  const el = document.getElementById("tp-5");
+  const aMap = new Map();
+  anomalies.forEach(a => { if(!aMap.has(a.pos)) aMap.set(a.pos, a.sev||a.severity); });
+  const chars = [...text].slice(0,720);
+  let html = '<div style="font-size:8.5px;color:var(--t2);letter-spacing:2px;margin-bottom:8px;font-family:var(--mono)">MINIMAP — click flagged cells → jump to Annotated — first 720 chars</div><div class="charmap">';
+  chars.forEach((c,i) => {
+    const sv  = aMap.get(i);
+    const cp  = c.codePointAt(0);
+    const isA = (cp>=0x600&&cp<=0x6ff)||(cp>=0x750&&cp<=0x77f);
+    const col = sv ? SEV_COL[sv] : null;
+    const cell = sv ? `<div class="cm-cell flagged" style="background:${col}33;border:1px solid ${col};color:${col}" onclick="switchTab(4)" title="[${sv}] pos ${i} U+${cp.toString(16).toUpperCase().padStart(4,'0')}">${INV_CPS.has(cp)?"⊗":isA?c.slice(0,1):"·"}</div>`
+                    : `<div class="cm-cell" style="background:var(--s2);border:1px solid var(--s4);color:var(--t3)">${isA?c.slice(0,1):"·"}</div>`;
+    html += cell;
+  });
+  html += "</div>";
+  html += "<div style='margin-top:5px;display:flex;gap:10px'>" + Object.entries(SEV_COL).map(([s,c])=>`<span style="font-size:8.5px;color:${c};font-family:var(--mono)">■ ${s} (${anomalies.filter(a=>(a.sev||a.severity)===s).length})</span>`).join("") + "</div>";
+  el.innerHTML = html;
+}
+
+function renderCharTable(anomalies) {
+  const el = document.getElementById("tp-6");
+  const uniq = {};
+  anomalies.forEach(a => {
+    const cp = a.cp||a.codepoint||0;
+    if (!uniq[cp]) uniq[cp] = {...a, count:0};
+    uniq[cp].count++;
+  });
+  const rows = Object.values(uniq);
+  if (!rows.length) { el.innerHTML='<div style="text-align:center;padding:20px;color:var(--t2);font-family:var(--mono)">No anomalies</div>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table class="char-table">
+    <thead><tr><th>SEV</th><th>CHAR</th><th>CODEPOINT</th><th>NAME</th><th>COUNT</th></tr></thead>
+    <tbody>${rows.map((a,i)=>{
+      const cp=a.cp||a.codepoint||0; const sev=a.sev||a.severity||"LOW"; const col=SEV_COL[sev];
+      const charDisp = INV_CPS.has(cp) ? `<span style="background:var(--err)22;padding:1px 4px;border-radius:2px;font-size:9px">[INVIS]</span>` : escHtml(a.char||a.char_repr||"");
+      return `<tr><td><span class="badge" style="background:${col}22;color:${col}">${sev}</span></td><td style="font-size:14px;color:${col}">${charDisp}</td><td style="color:#4488ee">U+${cp.toString(16).toUpperCase().padStart(4,"0")}</td><td style="color:var(--t1)">${escHtml(a.name||"")}</td><td style="color:var(--warn);font-weight:700">${a.count}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function renderClean(clean, original) {
+  const el = document.getElementById("tp-7");
+  el.innerHTML = `<div style="font-size:8.5px;color:var(--ok);letter-spacing:2px;margin-bottom:8px;font-family:var(--mono)">✓ STEGANOGRAPHIC CONTENT STRIPPED</div>
+  <div class="diff-view">${escHtml(clean||"—")}</div>
+  <div style="margin-top:5px;font-size:9px;color:var(--t2);font-family:var(--mono)">${original.length-clean.length} chars removed · ${((1-clean.length/Math.max(original.length,1))*100).toFixed(2)}% reduction</div>`;
+}
+
+function renderAI(ai) {
+  if (!ai) return;
+  const col = ["HIGH","CRITICAL"].includes(ai.risk_level) ? "var(--err)" : ai.risk_level==="MEDIUM" ? "var(--warn)" : "var(--ok)";
+  const findings = (ai.key_findings||[]).map(f=>`<div class="ai-finding"><span style="color:var(--ac)">•</span> ${escHtml(f)}</div>`).join("");
+  const actions  = (ai.recommended_actions||[]).map(a=>`<div class="ai-action">→ ${escHtml(a)}</div>`).join("");
+  let html = "";
+  if (ai.risk_level) html += `<div style="margin-bottom:7px;padding:3px 8px;border-radius:3px;font-size:8px;letter-spacing:2px;font-family:var(--mono);background:${col}15;border:1px solid ${col}44;color:${col}">AI: ${ai.risk_level}</div>`;
+  if (ai.overall_assessment) html += `<p style="font-size:11px;color:var(--t1);line-height:1.7;margin-bottom:7px">${escHtml(ai.overall_assessment)}</p>`;
+  if (ai.most_likely_technique) html += `<div style="margin-bottom:7px"><div style="font-size:8px;color:var(--t2);margin-bottom:2px;font-family:var(--mono)">TECHNIQUE</div><div style="font-size:11px;color:var(--warn);font-family:var(--mono)">${escHtml(ai.most_likely_technique)}</div></div>`;
+  if (ai.decoded_payload_guess) html += `<div style="margin-bottom:7px;background:var(--bg);border:1px solid var(--err)33;border-radius:4px;padding:5px 8px"><div style="font-size:8px;color:var(--err);margin-bottom:2px">POSSIBLE PAYLOAD</div><div style="font-size:13px;color:var(--warn);font-family:var(--mono)">"${escHtml(ai.decoded_payload_guess)}"</div></div>`;
+  if (findings) html += `<div style="margin-bottom:7px"><div style="font-size:8px;color:var(--t2);margin-bottom:4px;font-family:var(--mono)">KEY FINDINGS</div>${findings}</div>`;
+  if (actions)  html += `<div><div style="font-size:8px;color:var(--t2);margin-bottom:4px;font-family:var(--mono)">ACTIONS</div>${actions}</div>`;
+  document.getElementById("ai-panel").innerHTML = html;
+  document.getElementById("ai-status").textContent = "✓ Complete";
+  document.getElementById("ai-status").style.color = "var(--ok)";
+}
+
+// ════════════════════════════════════════════════
+// ENCRYPT / DECRYPT
+// ════════════════════════════════════════════════
+function toggleEncPw() { document.getElementById("enc-pw-wrap").style.display = document.getElementById("enc-keysel").value==="password" ? "" : "none"; }
+function toggleDecPw() { document.getElementById("dec-pw-wrap").style.display = document.getElementById("dec-keysel").value==="password" ? "" : "none"; }
+
+async function doEncrypt() {
+  hideErr("enc-err");
+  const cover  = document.getElementById("enc-cover").value.trim();
+  const secret = document.getElementById("enc-secret").value.trim();
+  const pw     = document.getElementById("enc-pw").value;
+  const keyId  = document.getElementById("enc-keysel").value;
+  if (!cover||!secret) { showErr("enc-err","Fill in both cover text and secret message."); return; }
+  const body = {cover, secret};
+  if (keyId==="password") { if(!pw){showErr("enc-err","Enter a password.");return;} body.password=pw; }
+  else { body.key_id=keyId; }
+  const r = await apiCall("POST","/api/encrypt",body);
+  if (!r) return;
+  if (r.error) { showErr("enc-err",r.error); return; }
+  document.getElementById("enc-output").textContent = r.stego_text;
+  document.getElementById("enc-info").textContent = `Original: ${r.original_length} chars → Stego: ${r.stego_length} chars (+${r.hidden_bytes} bytes hidden) · AES-256-GCM + ZWJ/ZWNJ`;
+  document.getElementById("enc-result").classList.remove("hidden");
+}
+
+function clearEncrypt() {
+  ["enc-cover","enc-secret","enc-pw"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("enc-result").classList.add("hidden");
+  hideErr("enc-err");
+}
+
+function copyStego() {
+  const t = document.getElementById("enc-output").textContent;
+  navigator.clipboard?.writeText(t).then(()=>{
+    const btn = document.querySelector("#enc-result .btn-success");
+    if(btn){btn.textContent="✓ Copied";setTimeout(()=>btn.textContent="Copy",2000);}
+  });
+}
+
+async function doDecrypt() {
+  hideErr("dec-err");
+  const stego = document.getElementById("dec-stego").value.trim();
+  const pw    = document.getElementById("dec-pw").value;
+  const keyId = document.getElementById("dec-keysel").value;
+  if (!stego) { showErr("dec-err","Paste stego text."); return; }
+  const body = {stego};
+  if (keyId==="password") { if(!pw){showErr("dec-err","Enter a password.");return;} body.password=pw; }
+  else { body.key_id=keyId; }
+  const r = await apiCall("POST","/api/decrypt",body);
+  if (!r) return;
+  if (r.error) { showErr("dec-err",r.error); return; }
+  document.getElementById("dec-output").textContent = r.plaintext;
+  document.getElementById("dec-result").classList.remove("hidden");
+}
+
+// ════════════════════════════════════════════════
+// HISTORY
+// ════════════════════════════════════════════════
+async function loadHistory() {
+  const data = await apiCall("GET","/api/history");
+  const items = (data||{}).items || [];
+  document.getElementById("hist-count").textContent = items.length + " entries";
+  const el = document.getElementById("hist-list");
+  if (!items.length) { el.innerHTML='<div class="empty-state">No history yet</div>'; return; }
+  el.innerHTML = items.map(h => {
+    const col = h.verdict==="HIGH"||h.verdict==="CRITICAL"?"var(--err)":h.verdict==="MEDIUM"?"var(--warn)":"var(--ok)";
+    const score = h.final_score!=null?Math.round(h.final_score*100)+"%":"";
+    return `<div class="hist-item" onmouseenter="this.style.borderColor='${h.verdict==="HIGH"?"#e53535":h.verdict==="MEDIUM"?"#f0a000":"#00d888"}'" onmouseleave="this.style.borderColor='var(--br)'">
+      <div class="hist-row">
+        <div style="display:flex;gap:7px;align-items:center">
+          <span class="badge" style="background:var(--ac)15;color:var(--ac)">ANALYZE</span>
+          ${h.verdict?`<span class="badge" style="background:${col}15;color:${col}">${h.verdict}</span>`:""}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${score?`<span style="font-size:13px;font-weight:700;color:${col};font-family:var(--mono)">${score}</span>`:""}
+          <span style="font-size:9.5px;color:var(--t2);font-family:var(--mono)">${h.created_at||""}</span>
+          <a href="/api/report/${h.id}?token=${SESSION?.token||''}" target="_blank" class="btn btn-success btn-sm">Report</a>
+        </div>
+      </div>
+      <div class="hist-preview">Analysis ${h.id.slice(0,8).toUpperCase()}</div>
+    </div>`;
+  }).join("");
+}
+
+async function clearHistory() {
+  if (!confirm("Clear all history?")) return;
+  // No server endpoint — just reload
+  await loadHistory();
+}
+
+// ════════════════════════════════════════════════
+// KEYS
+// ════════════════════════════════════════════════
+let KEYS_CACHE = [];
+async function loadKeys() {
+  const data = await apiCall("GET","/api/keys");
+  KEYS_CACHE = (data||{}).keys || [];
+  renderKeys();
+  populateKeySelects();
+}
+
+function renderKeys() {
+  const el = document.getElementById("keys-list");
+  if (!KEYS_CACHE.length) { el.innerHTML='<div class="empty-state">No keys yet</div>'; return; }
+  el.innerHTML = KEYS_CACHE.map(k => `<div class="key-item" id="ki-${k.id}">
+    <div class="key-row">
+      <span style="font-size:18px;color:var(--ac);flex-shrink:0">⌘</span>
+      <div style="flex:1"><div style="font-size:13px;color:var(--t0);font-weight:600">${escHtml(k.name||"Unnamed Key")}</div>
+        <div style="font-size:10px;color:var(--t2);margin-top:2px;font-family:var(--mono)">${k.algorithm} · Created: ${k.created_at}</div>
+      </div>
+      <div style="display:flex;gap:5px">
+        <button class="btn btn-ghost btn-sm" onclick="toggleJWK('${k.id}')">JWK ▾</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteKey('${k.id}')">Delete</button>
+      </div>
+    </div>
+    <div class="key-jwk" id="kj-${k.id}">Loading…</div>
+  </div>`).join("");
+}
+
+function toggleJWK(id) {
+  const el = document.getElementById("kj-"+id);
+  if (el.style.display === "block") { el.style.display="none"; return; }
+  el.style.display = "block";
+  const k = KEYS_CACHE.find(k=>k.id===id);
+  // Fetch full key to show JWK
+  apiCall("GET","/api/keys").then(data => {
+    // We need the JWK — stored keys don't return JWK in list for security
+    el.textContent = "JWK not shown in list for security. Use the key ID to encrypt/decrypt.";
+  });
+}
+
+async function generateKey() {
+  const name = document.getElementById("key-name").value.trim() || "Unnamed Key";
+  const r = await apiCall("POST","/api/keys/generate",{name});
+  if (!r||r.error) { alert(r?.error||"Failed to generate key."); return; }
+  document.getElementById("key-name").value = "";
+  await loadKeys();
+}
+
+async function deleteKey(id) {
+  if (!confirm("Delete this key? This cannot be undone.")) return;
+  await apiCall("DELETE","/api/keys/"+id);
+  await loadKeys();
+}
+
+function populateKeySelects() {
+  const opts = KEYS_CACHE.map(k=>`<option value="${k.id}">${escHtml(k.name||"Unnamed Key")}</option>`).join("");
+  ["enc-keysel","dec-keysel"].forEach(id => {
+    const el = document.getElementById(id);
+    const val = el.value;
+    el.innerHTML = `<option value="password">Use password</option>${opts}`;
+    el.value = val;
+  });
+}
+
+// ════════════════════════════════════════════════
+// LOGS
+// ════════════════════════════════════════════════
+async function loadLogs() {
+  const level = document.getElementById("log-level-filter").value;
+  const url   = "/api/logs" + (level ? "?level="+level : "");
+  const data  = await apiCall("GET", url);
+  const logs  = (data||{}).logs || [];
+  const el    = document.getElementById("logs-content");
+  if (!logs.length) { el.innerHTML='<div class="empty-state">No logs found</div>'; return; }
+  el.innerHTML = `<table class="log-table">
+    <thead><tr><th>TIMESTAMP</th><th>LEVEL</th><th>MODULE / FUNC</th><th>MESSAGE</th><th>USER</th><th>MS</th></tr></thead>
+    <tbody>${logs.map(l=>{
+      const hasEx = l.exception && l.exception.trim();
+      return `<tr class="${hasEx?'log-has-ex':''}" onclick="toggleLogEx(this)" style="${hasEx?'cursor:pointer':''}">
+        <td style="white-space:nowrap;color:var(--t2);font-size:9px">${(l.ts||"").replace("T"," ")}</td>
+        <td><span class="lv-${l.level||'INFO'}">${l.level||'INFO'}</span></td>
+        <td style="font-size:9px;color:var(--t2);font-family:var(--mono)">${l.module||''}${l.func?'.'+l.func:''}<span style="color:var(--t3)">${l.lineno?':'+l.lineno:''}</span></td>
+        <td style="font-size:10px;max-width:400px;word-break:break-word">${escHtml(l.message||"")}</td>
+        <td style="color:var(--t2);font-size:9px;font-family:var(--mono)">${l.user_id?l.user_id.slice(0,8):"—"}</td>
+        <td style="color:var(--t2);font-size:9px;font-family:var(--mono)">${l.duration_ms!=null?l.duration_ms+'ms':''}</td>
+      </tr>${hasEx?`<tr class="log-ex-row" style="display:none"><td colspan="6" style="padding:5px 10px;background:var(--err)10;border-left:2px solid var(--err)"><pre style="font-size:9px;color:var(--err);font-family:var(--mono);white-space:pre-wrap;word-break:break-word;margin:0">${escHtml(l.exception||"")}</pre></td></tr>`:''}`;
+    }).join("")}</tbody></table>`;
+}
+
+// ════════════════════════════════════════════════
+// SETTINGS
+// ════════════════════════════════════════════════
+async function saveSettings() {
+  const name   = document.getElementById("s-name").value.trim();
+  const apiKey = document.getElementById("s-apikey").value.trim();
+  const r = await apiCall("POST","/api/settings",{name, api_key:apiKey});
+  if (r && !r.error) {
+    const saved = document.getElementById("settings-saved");
+    saved.textContent = "✓ Saved!"; saved.style.color = "var(--ok)";
+    saved.classList.remove("hidden");
+    setTimeout(()=>saved.classList.add("hidden"),2200);
+    if (name && SESSION) { SESSION.name = name; document.getElementById("sb-username").textContent = name; }
+  } else if (r && r.error) {
+    const saved = document.getElementById("settings-saved");
+    saved.textContent = "✗ " + r.error; saved.style.color = "var(--err)";
+    saved.classList.remove("hidden");
+    setTimeout(()=>saved.classList.add("hidden"),4000);
+  }
+}
+
+function setTheme(t) {
+  if (t==="light") document.body.classList.add("light");
+  else             document.body.classList.remove("light");
+  document.getElementById("theme-dark-btn").classList.toggle("active",  t==="dark");
+  document.getElementById("theme-light-btn").classList.toggle("active", t==="light");
+  apiCall("POST","/api/settings",{theme:t});
+}
+function toggleTheme() { setTheme(document.body.classList.contains("light")?"dark":"light"); }
+function setLang(l) {
+  document.getElementById("lang-en-btn").classList.toggle("active", l==="en");
+  document.getElementById("lang-ar-btn").classList.toggle("active", l==="ar");
+  apiCall("POST","/api/settings",{lang:l});
+}
+function toggleLang() { setLang(document.getElementById("lang-en-btn").classList.contains("active")?"ar":"en"); }
+
+// ════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════
+function escHtml(s) { const d=document.createElement("div"); d.textContent=s||""; return d.innerHTML; }
+function showErr(id,msg) { const e=document.getElementById(id); e.textContent=msg; e.classList.remove("hidden"); }
+function hideErr(id) { document.getElementById(id).classList.add("hidden"); }
+</script>
+</body>
+</html>
+<!-- v2 additions injected via JS bootstrap below -->
+<script>
+// ════════════════════════════════════════════════
+// V2 PATCHES — inject new nav items and pages
+// ════════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded", () => {
+  // Add new nav items
+  const nav = document.querySelector("nav");
+  const newNavItems = [
+    {id:"batch",     icon:"⊟", label:"Batch"},
+    {id:"compare",   icon:"⇌", label:"Compare"},
+    {id:"timeline",  icon:"▦", label:"Timeline"},
+    {id:"ml",        icon:"⊛", label:"ML Training"},
+    {id:"cases",     icon:"◫", label:"Cases"},
+  ];
+  newNavItems.forEach(n => {
+    const d = document.createElement("div");
+    d.className = "nav-item";
+    d.setAttribute("onclick", `navigate('${n.id}')`);
+    d.innerHTML = `<span class="nav-icon">${n.icon}</span><span class="nav-label">${n.label}</span>`;
+    nav.appendChild(d);
+  });
+
+  // Add new pages to main-body
+  const mb = document.querySelector(".main-body");
+  mb.insertAdjacentHTML("beforeend", V2_PAGES_HTML);
+});
+
+// ════════════════════════════════════════════════
+// V2 PAGES HTML
+// ════════════════════════════════════════════════
+const V2_PAGES_HTML = `
+<!-- BATCH PAGE -->
+<div class="page" id="page-batch" style="padding:18px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div style="font-size:16px;font-weight:600;color:var(--t0)">Batch Analysis</div>
+    <button class="btn btn-ghost btn-sm" onclick="loadBatchJobs()">↻ Refresh</button>
+  </div>
+  <div class="card" style="padding:14px 16px;margin-bottom:12px">
+    <div style="font-size:9px;letter-spacing:2px;color:var(--t2);margin-bottom:10px;font-family:var(--mono)">▸ SUBMIT NEW BATCH</div>
+    <div style="margin-bottom:10px">
+      <label style="font-size:8.5px;letter-spacing:1.5px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">BATCH NAME</label>
+      <input id="batch-name" placeholder="e.g. Social Media Sweep — July 2025" style="max-width:400px"/>
+    </div>
+    <div style="margin-bottom:10px">
+      <label style="font-size:8.5px;letter-spacing:1.5px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">DOCUMENTS (one per line, up to 1000)</label>
+      <textarea id="batch-docs" placeholder="Paste Arabic texts here, one per line..." style="min-height:120px;font-family:'Noto Sans Arabic',serif;font-size:14px;direction:rtl"></textarea>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-primary" onclick="submitBatch()">⊟ Submit Batch</button>
+      <span id="batch-msg" style="font-size:10px;color:var(--t2);font-family:var(--mono)"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">▸ BATCH JOBS</div>
+    <div id="batch-list"><div class="empty-state">No batch jobs yet</div></div>
+  </div>
+  <div class="card hidden" id="batch-detail" style="margin-top:12px">
+    <div class="card-header"><span id="batch-detail-title">▸ JOB RESULTS</span>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('batch-detail').classList.add('hidden')">✕</button>
+    </div>
+    <div class="card-body" id="batch-detail-body"></div>
+  </div>
+</div>
+
+<!-- COMPARE PAGE -->
+<div class="page" id="page-compare" style="padding:18px;max-width:1100px">
+  <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:4px">Side-by-Side Comparison</div>
+  <div style="font-size:9.5px;color:var(--t2);margin-bottom:16px">Compare two Arabic texts forensically. Identifies which is more suspicious and what changed between them.</div>
+  <div class="two-col" style="margin-bottom:12px">
+    <div>
+      <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">TEXT A</label>
+      <textarea id="cmp-a" class="arabic-input" placeholder="أدخل النص الأول..." style="min-height:160px" onpaste="handlePaste(event,'cmp-a')"></textarea>
+    </div>
+    <div>
+      <label style="font-size:8.5px;letter-spacing:2px;color:var(--t2);display:block;margin-bottom:5px;font-family:var(--mono)">TEXT B</label>
+      <textarea id="cmp-b" class="arabic-input" placeholder="أدخل النص الثاني..." style="min-height:160px" onpaste="handlePaste(event,'cmp-b')"></textarea>
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="doCompare()" style="margin-bottom:14px">⇌ Compare Texts</button>
+  <div id="cmp-result" class="hidden"></div>
+</div>
+
+<!-- TIMELINE PAGE -->
+<div class="page" id="page-timeline" style="padding:18px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div style="font-size:16px;font-weight:600;color:var(--t0)">Analysis Timeline — Last 30 Days</div>
+    <button class="btn btn-ghost btn-sm" onclick="loadTimeline()">↻ Refresh</button>
+  </div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="card-header">▸ ANALYSES PER DAY</div>
+    <div class="card-body"><canvas id="timeline-chart" height="200"></canvas></div>
+  </div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="card-header">▸ THREAT SCORE TREND</div>
+    <div class="card-body"><canvas id="score-chart" height="160"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">▸ THREATS DETECTED PER DAY</div>
+    <div class="card-body"><canvas id="threats-chart" height="140"></canvas></div>
+  </div>
+</div>
+
+<!-- ML TRAINING PAGE -->
+<div class="page" id="page-ml" style="padding:18px">
+  <div style="font-size:16px;font-weight:600;color:var(--t0);margin-bottom:4px">ML Training Interface</div>
+  <div style="font-size:9.5px;color:var(--t2);margin-bottom:16px">Upload labelled samples to train a Gradient Boosting classifier. Trained models are automatically used to enhance analysis results.</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+    <div class="card" style="padding:14px 16px">
+      <div style="font-size:9px;letter-spacing:2px;color:var(--t2);margin-bottom:10px;font-family:var(--mono)">▸ SAMPLE CORPUS</div>
+      <div id="ml-stats" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+        <div class="qs-cell"><div class="qs-label">TOTAL</div><div class="qs-val" id="mls-total" style="color:var(--ac)">0</div></div>
+        <div class="qs-cell"><div class="qs-label">STEGO</div><div class="qs-val" id="mls-stego" style="color:var(--err)">0</div></div>
+        <div class="qs-cell"><div class="qs-label">CLEAN</div><div class="qs-val" id="mls-clean" style="color:var(--ok)">0</div></div>
+      </div>
+      <div style="margin-bottom:8px">
+        <label style="font-size:8.5px;letter-spacing:1.5px;color:var(--t2);display:block;margin-bottom:4px;font-family:var(--mono)">ARABIC TEXT SAMPLE</label>
+        <textarea id="ml-text" class="arabic-input" placeholder="أدخل النص العربي هنا..." style="min-height:100px;margin-bottom:6px" onpaste="handlePaste(event,'ml-text')"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div>
+          <label style="font-size:8.5px;letter-spacing:1.5px;color:var(--t2);display:block;margin-bottom:4px;font-family:var(--mono)">LABEL</label>
+          <select id="ml-label"><option value="1">Steganographic (1)</option><option value="0">Clean / Natural (0)</option></select>
+        </div>
+        <div>
+          <label style="font-size:8.5px;letter-spacing:1.5px;color:var(--t2);display:block;margin-bottom:4px;font-family:var(--mono)">TECHNIQUE (optional)</label>
+          <select id="ml-technique">
+            <option value="">Unknown</option>
+            <option value="kashida">Kashida</option>
+            <option value="zero_width">Zero-Width</option>
+            <option value="diacritics">Diacritics</option>
+            <option value="unicode_variants">Unicode Variants</option>
+            <option value="whitespace">Whitespace</option>
+            <option value="multi_layer">Multi-layer</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="addMLSample()">+ Add Sample</button>
+      <span id="ml-sample-msg" style="font-size:10px;color:var(--ok);font-family:var(--mono);margin-left:8px"></span>
+    </div>
+    <div class="card" style="padding:14px 16px">
+      <div style="font-size:9px;letter-spacing:2px;color:var(--t2);margin-bottom:10px;font-family:var(--mono)">▸ TRAINING</div>
+      <div style="font-size:10px;color:var(--t1);line-height:1.6;margin-bottom:12px">
+        Trains a Gradient Boosting Classifier on your labelled corpus using 16 Arabic-specific features. Cross-validates with StratifiedKFold and reports F1, precision, and recall.
+      </div>
+      <div style="margin-bottom:10px;padding:10px;background:var(--s2);border-radius:6px;border:1px solid var(--br)">
+        <div style="font-size:9px;color:var(--t2);margin-bottom:4px;font-family:var(--mono)">REQUIREMENTS</div>
+        <div style="font-size:10px;color:var(--t1)">• Minimum 20 samples total</div>
+        <div style="font-size:10px;color:var(--t1)">• At least 5 stego + 5 clean samples</div>
+        <div style="font-size:10px;color:var(--t1)">• More data = better accuracy</div>
+      </div>
+      <button class="btn btn-primary" onclick="startMLTraining()">⊛ Start Training</button>
+      <div id="ml-train-msg" style="margin-top:8px;font-size:10px;font-family:var(--mono)"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">▸ TRAINING RUNS<button class="btn btn-ghost btn-sm" onclick="loadMLRuns()" style="margin-left:8px">↻</button></div>
+    <div id="ml-runs-list" style="max-height:400px;overflow-y:auto"><div class="empty-state">No training runs yet</div></div>
+  </div>
+</div>
+
+<!-- CASES (COLLABORATION) PAGE -->
+<div class="page" id="page-cases" style="padding:18px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div style="font-size:16px;font-weight:600;color:var(--t0)">Collaborative Cases</div>
+    <button class="btn btn-primary btn-sm" onclick="createCase()">+ New Case</button>
+  </div>
+  <div id="cases-list"><div class="empty-state">No cases yet</div></div>
+  <div class="card hidden" id="case-detail" style="margin-top:12px">
+    <div class="card-header">
+      <span id="case-detail-name">▸ CASE</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeCaseDetail()">✕ Close</button>
+    </div>
+    <div class="card-body" id="case-detail-body" style="max-height:500px;overflow-y:auto"></div>
+    <div style="padding:10px 14px;border-top:1px solid var(--br);display:flex;gap:8px">
+      <input id="case-comment-input" placeholder="Add a comment..." style="flex:1"/>
+      <button class="btn btn-primary btn-sm" onclick="postCaseComment()">Send</button>
+    </div>
+  </div>
+</div>
+`;
+
+// ════════════════════════════════════════════════
+// PATCH SETTINGS PAGE — add 2FA and Alerts sections
+// ════════════════════════════════════════════════
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    const settingsPage = document.getElementById("page-settings");
+    if (!settingsPage) return;
+    const saveBtn = settingsPage.querySelector(".btn.btn-primary");
+    if (!saveBtn) return;
+    saveBtn.parentElement.insertAdjacentHTML("beforebegin", `
+      <div class="settings-section" style="margin-bottom:14px">
+        <div class="settings-section-title">TWO-FACTOR AUTHENTICATION</div>
+        <div class="settings-row">
+          <span class="settings-label">TOTP Authentication</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span id="2fa-status" style="font-size:10px;color:var(--t2)">Not configured</span>
+            <button class="btn btn-primary btn-sm" onclick="setup2FA()" id="btn-2fa-setup">Setup 2FA</button>
+            <button class="btn btn-danger btn-sm hidden" onclick="disable2FA()" id="btn-2fa-disable">Disable</button>
+          </div>
+        </div>
+        <div id="2fa-qr-wrap" class="hidden" style="padding:10px 0">
+          <div style="font-size:10px;color:var(--t1);margin-bottom:8px">Scan this QR code with Google Authenticator, Authy, or any TOTP app:</div>
+          <img id="2fa-qr-img" src="" style="width:160px;height:160px;border:2px solid var(--br);border-radius:6px" alt="QR Code"/>
+          <div style="margin-top:8px;font-size:9.5px;color:var(--t2)">Manual secret: <span id="2fa-secret" style="font-family:var(--mono);color:var(--ac)"></span></div>
+          <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+            <input id="2fa-verify-code" placeholder="Enter 6-digit code" style="width:160px;font-family:var(--mono)"/>
+            <button class="btn btn-success btn-sm" onclick="verify2FA()">Verify & Enable</button>
+          </div>
+        </div>
+      </div>
+      <div class="settings-section" style="margin-bottom:14px">
+        <div class="settings-section-title">EMAIL ALERTS</div>
+        <div class="settings-row">
+          <span class="settings-label">Enable Alerts</span>
+          <div class="toggle-group">
+            <button class="toggle-btn" id="alert-off-btn" onclick="setAlertEnabled(false)">Off</button>
+            <button class="toggle-btn" id="alert-on-btn" onclick="setAlertEnabled(true)">On</button>
+          </div>
+        </div>
+        <div class="settings-row"><span class="settings-label">SMTP Host</span><input id="s-smtp-host" style="width:220px" placeholder="smtp.gmail.com"/></div>
+        <div class="settings-row"><span class="settings-label">SMTP Port</span><input id="s-smtp-port" style="width:100px" placeholder="587"/></div>
+        <div class="settings-row"><span class="settings-label">SMTP Username</span><input id="s-smtp-user" style="width:220px" placeholder="you@gmail.com"/></div>
+        <div class="settings-row"><span class="settings-label">SMTP Password</span><input id="s-smtp-pass" type="password" style="width:220px" placeholder="App password"/></div>
+        <div class="settings-row"><span class="settings-label">Alert Recipient</span><input id="s-alert-to" style="width:220px" placeholder="analyst@org.com"/></div>
+        <div class="settings-row">
+          <span class="settings-label">Alert Threshold</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" id="s-alert-thresh" min="0" max="100" value="70" style="width:140px" oninput="document.getElementById('s-thresh-val').textContent=this.value+'%'"/>
+            <span id="s-thresh-val" style="font-family:var(--mono);font-size:12px;color:var(--ac)">70%</span>
+          </div>
+        </div>
+        <div style="padding:8px 0;display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="saveAlertSettings()">Save Alert Settings</button>
+          <button class="btn btn-ghost btn-sm" onclick="testAlert()">Send Test Email</button>
+          <span id="alert-msg" style="font-size:10px;color:var(--t2);font-family:var(--mono)"></span>
+        </div>
+      </div>
+      <div class="settings-section" style="margin-bottom:14px">
+        <div class="settings-section-title">OCR — ANALYZE IMAGE</div>
+        <div style="padding:10px 0">
+          <div style="font-size:10px;color:var(--t1);margin-bottom:8px">Upload an image containing Arabic text to extract and analyze it:</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer">📷 Upload Image<input type="file" accept="image/*" style="display:none" onchange="doOCR(event)"/></label>
+            <span id="ocr-msg" style="font-size:10px;color:var(--t2);font-family:var(--mono)"></span>
+          </div>
+        </div>
+      </div>
+    `);
+    loadAlertSettings();
+    check2FAStatus();
+  }, 200);
+});
+
+// ════════════════════════════════════════════════
+// PATCH ANALYZE PAGE — add TI panel + PDF button
+// ════════════════════════════════════════════════
+const _origRenderResults = window.renderResults;
+window.renderResults = function(r, text) {
+  _origRenderResults(r, text);
+  // Threat Intel
+  if (r.threat_intel && r.threat_intel.length > 0) {
+    const gauge = document.getElementById("gauge-card");
+    const tiHtml = `<div id="ti-panel" style="margin-top:10px;padding:8px 10px;background:var(--err)10;border:1px solid var(--err)44;border-radius:6px">
+      <div style="font-size:8px;letter-spacing:2px;color:var(--err);font-family:var(--mono);margin-bottom:6px">⚠ THREAT INTELLIGENCE MATCHES (${r.threat_intel.length})</div>
+      ${r.threat_intel.map(t => `<div style="margin-bottom:5px;padding:5px 8px;background:var(--s2);border-radius:4px;border-left:3px solid var(--err)">
+        <div style="font-size:9px;color:var(--err);font-family:var(--mono);font-weight:bold">${t.name}</div>
+        <div style="font-size:9px;color:var(--t1)">${t.description}</div>
+        <div style="font-size:8.5px;color:var(--t2);margin-top:2px">Matched: ${(t.match_reasons||[]).join(" · ")}</div>
+      </div>`).join("")}
+    </div>`;
+    gauge.insertAdjacentHTML("beforeend", tiHtml);
+  }
+  // ML prediction
+  if (r.ml_prediction) {
+    const ml = r.ml_prediction;
+    const col = ml.ml_score > 0.6 ? "var(--err)" : "var(--ok)";
+    document.getElementById("gauge-card").insertAdjacentHTML("beforeend",
+      `<div style="margin-top:8px;padding:5px 10px;background:${col}10;border:1px solid ${col}33;border-radius:5px;font-size:9px;font-family:var(--mono);color:${col}">ML MODEL: ${ml.classification} (${Math.round(ml.ml_score*100)}% confidence)</div>`
+    );
+  }
+};
+
+// ════════════════════════════════════════════════
+// 2FA FUNCTIONS
+// ════════════════════════════════════════════════
+async function setup2FA() {
+  const r = await apiCall("POST", "/api/auth/2fa/setup");
+  if (!r || r.error) { alert(r?.error || "Failed"); return; }
+  document.getElementById("2fa-qr-wrap").classList.remove("hidden");
+  document.getElementById("2fa-secret").textContent = r.secret;
+  if (r.qr_data_url) document.getElementById("2fa-qr-img").src = r.qr_data_url;
+  document.getElementById("btn-2fa-setup").classList.add("hidden");
+}
+async function verify2FA() {
+  const code = document.getElementById("2fa-verify-code").value.trim();
+  const r = await apiCall("POST", "/api/auth/2fa/verify", {user_id: SESSION.id, code});
+  if (!r || r.error) { alert(r?.error || "Invalid code"); return; }
+  document.getElementById("2fa-status").textContent = "✓ Enabled";
+  document.getElementById("2fa-status").style.color = "var(--ok)";
+  document.getElementById("2fa-qr-wrap").classList.add("hidden");
+  document.getElementById("btn-2fa-disable").classList.remove("hidden");
+  document.getElementById("btn-2fa-setup").classList.add("hidden");
+}
+async function disable2FA() {
+  const code = prompt("Enter your current 2FA code to disable:");
+  if (!code) return;
+  const r = await apiCall("POST", "/api/auth/2fa/disable", {code});
+  if (!r || r.error) { alert(r?.error || "Invalid code"); return; }
+  document.getElementById("2fa-status").textContent = "Not configured";
+  document.getElementById("2fa-status").style.color = "var(--t2)";
+  document.getElementById("btn-2fa-setup").classList.remove("hidden");
+  document.getElementById("btn-2fa-disable").classList.add("hidden");
+}
+function check2FAStatus() {
+  if (!SESSION) return;
+  if (SESSION.totp_enabled) {
+    const el = document.getElementById("2fa-status");
+    if (el) { el.textContent = "✓ Enabled"; el.style.color = "var(--ok)"; }
+    const d = document.getElementById("btn-2fa-disable");
+    if (d) d.classList.remove("hidden");
+    const s = document.getElementById("btn-2fa-setup");
+    if (s) s.classList.add("hidden");
+  }
+}
+
+// ════════════════════════════════════════════════
+// ALERT SETTINGS
+// ════════════════════════════════════════════════
+let _alertEnabled = false;
+async function loadAlertSettings() {
+  const r = await apiCall("GET", "/api/alerts/settings");
+  if (!r) return;
+  _alertEnabled = !!r.enabled;
+  const fields = {smtp_host:"s-smtp-host",smtp_port:"s-smtp-port",smtp_user:"s-smtp-user",to_email:"s-alert-to"};
+  Object.entries(fields).forEach(([k,id]) => { const el=document.getElementById(id); if(el&&r[k]) el.value=r[k]; });
+  const thresh = document.getElementById("s-alert-thresh");
+  if (thresh && r.threshold) { thresh.value = Math.round(r.threshold*100); document.getElementById("s-thresh-val").textContent = Math.round(r.threshold*100)+"%"; }
+  setAlertEnabled(_alertEnabled, true);
+}
+function setAlertEnabled(v, silent) {
+  _alertEnabled = v;
+  ["alert-on-btn","alert-off-btn"].forEach(id => document.getElementById(id)?.classList.remove("active"));
+  document.getElementById(v ? "alert-on-btn" : "alert-off-btn")?.classList.add("active");
+}
+async function saveAlertSettings() {
+  const data = {
+    enabled: _alertEnabled ? 1 : 0,
+    smtp_host: document.getElementById("s-smtp-host").value,
+    smtp_port: parseInt(document.getElementById("s-smtp-port").value)||587,
+    smtp_user: document.getElementById("s-smtp-user").value,
+    smtp_pass: document.getElementById("s-smtp-pass").value,
+    to_email:  document.getElementById("s-alert-to").value,
+    threshold: (parseInt(document.getElementById("s-alert-thresh").value)||70)/100,
+  };
+  const r = await apiCall("POST", "/api/alerts/settings", data);
+  const msg = document.getElementById("alert-msg");
+  if (r && !r.error) { msg.textContent = "✓ Saved"; msg.style.color = "var(--ok)"; setTimeout(()=>msg.textContent="",2200); }
+  else { msg.textContent = r?.error||"Failed"; msg.style.color = "var(--err)"; }
+}
+async function testAlert() {
+  const msg = document.getElementById("alert-msg");
+  msg.textContent = "Sending..."; msg.style.color = "var(--t2)";
+  const r = await apiCall("POST", "/api/alerts/test");
+  if (r && !r.error) { msg.textContent = "✓ "+r.message; msg.style.color = "var(--ok)"; }
+  else { msg.textContent = r?.error||"Failed"; msg.style.color = "var(--err)"; }
+}
+
+// ════════════════════════════════════════════════
+// OCR
+// ════════════════════════════════════════════════
+async function doOCR(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const msg = document.getElementById("ocr-msg");
+  msg.textContent = "Processing..."; msg.style.color = "var(--t2)";
+  const buf = await file.arrayBuffer();
+  const blob = new Blob([buf]);
+  const opts = {method:"POST",headers:{Authorization:"Bearer "+(SESSION?.token||""),"Content-Type":file.type},body:blob};
+  const r = await fetch("/api/ocr", opts);
+  const data = await r.json();
+  if (data.text) {
+    msg.textContent = "✓ "+data.char_count+" chars extracted"; msg.style.color = "var(--ok)";
+    navigate("analyze");
+    setTimeout(()=>{ document.getElementById("analyze-text").value = data.text; updateCharCount(); }, 300);
+  } else {
+    msg.textContent = data.error||"OCR failed"; msg.style.color = "var(--err)";
+  }
+}
+
+// ════════════════════════════════════════════════
+// BATCH
+// ════════════════════════════════════════════════
+async function submitBatch() {
+  const docs = document.getElementById("batch-docs").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if (!docs.length) { document.getElementById("batch-msg").textContent = "No texts found."; return; }
+  const name = document.getElementById("batch-name").value.trim();
+  const r = await apiCall("POST", "/api/batch/submit", {documents:docs, name});
+  if (!r || r.error) { document.getElementById("batch-msg").textContent = r?.error||"Failed"; return; }
+  document.getElementById("batch-msg").textContent = "✓ "+r.message;
+  document.getElementById("batch-docs").value = "";
+  loadBatchJobs();
+  // Poll for updates
+  let polls = 0;
+  const iv = setInterval(async () => {
+    polls++;
+    loadBatchJobs();
+    if (polls > 30) clearInterval(iv);
+  }, 3000);
+}
+
+async function loadBatchJobs() {
+  const r = await apiCall("GET", "/api/batch");
+  const jobs = (r||{}).jobs||[];
+  const el = document.getElementById("batch-list");
+  if (!jobs.length) { el.innerHTML = '<div class="empty-state">No batch jobs yet</div>'; return; }
+  el.innerHTML = jobs.map(j => {
+    const pct = j.total > 0 ? Math.round((j.completed/j.total)*100) : 0;
+    const col = j.status==="done"?"var(--ok)":j.status==="running"?"var(--ac)":"var(--t2)";
+    return `<div style="padding:10px 14px;border-bottom:1px solid var(--br);display:flex;align-items:center;gap:10px">
+      <div style="flex:1">
+        <div style="font-size:12px;color:var(--t0);font-weight:600">${escHtml(j.name||"Unnamed Batch")}</div>
+        <div style="font-size:9px;color:var(--t2);font-family:var(--mono)">${j.created_at||""} · ${j.total} docs</div>
+        <div style="margin-top:4px;height:4px;background:var(--s3);border-radius:2px;max-width:200px"><div style="width:${pct}%;height:100%;background:${col};border-radius:2px;transition:width .5s"></div></div>
+      </div>
+      <span style="font-size:9px;color:${col};font-family:var(--mono);font-weight:bold">${j.status.toUpperCase()}</span>
+      <span style="font-size:11px;color:${col};font-family:var(--mono)">${j.completed}/${j.total}</span>
+      ${j.status==="done" ? `<button class="btn btn-ghost btn-sm" onclick="showBatchDetail('${j.id}')">View</button>` : ""}
+    </div>`;
+  }).join("");
+}
+
+async function showBatchDetail(jid) {
+  const r = await apiCall("GET", "/api/batch/"+jid);
+  if (!r||r.error) return;
+  const sum = r.summary||{};
+  const results = (r.results||[]).sort((a,b)=>(b.score||0)-(a.score||0));
+  document.getElementById("batch-detail").classList.remove("hidden");
+  document.getElementById("batch-detail-title").textContent = "▸ " + (r.name||"Batch Results");
+  document.getElementById("batch-detail-body").innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
+      ${[["Completed",sum.completed,"var(--ok)"],["Failed",sum.failed||0,"var(--err)"],["Avg Score",((sum.avg_score||0)*100).toFixed(1)+"%","var(--ac)"],["High Risk",(sum.distribution&&sum.distribution.HIGH)||0,"var(--err)"]].map(([l,v,c])=>`<div class="qs-cell"><div class="qs-label">${l}</div><div class="qs-val" style="color:${c}">${v}</div></div>`).join("")}
+    </div>
+    <div style="max-height:300px;overflow-y:auto">
+      ${results.map((res,i) => {
+        const col = res.verdict==="HIGH"?"var(--err)":res.verdict==="MEDIUM"?"var(--warn)":"var(--ok)";
+        if (res.error) return `<div style="padding:5px 10px;border-bottom:1px solid var(--br);font-size:10px;color:var(--err)">#${res.index+1} ERROR: ${escHtml(res.error)}</div>`;
+        return `<div style="padding:7px 10px;border-bottom:1px solid var(--br);display:flex;align-items:center;gap:8px">
+          <span style="font-size:10px;color:var(--t2);width:26px">#${(res.index||0)+1}</span>
+          <div style="flex:1;font-size:12px;color:var(--t1);direction:rtl;font-family:'Noto Sans Arabic',serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(res.preview||"")}</div>
+          <span class="badge" style="background:${col}15;color:${col}">${res.verdict}</span>
+          <span style="font-size:11px;color:${col};font-family:var(--mono);font-weight:700">${Math.round((res.score||0)*100)}%</span>
+          ${res.analysis_id ? `<a href="/api/report/${res.analysis_id}?token=${SESSION?.token||''}" target="_blank" class="btn btn-success btn-sm">Report</a>` : ""}
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+
+// ════════════════════════════════════════════════
+// COMPARE
+// ════════════════════════════════════════════════
+async function doCompare() {
+  const ta = document.getElementById("cmp-a").value.trim();
+  const tb = document.getElementById("cmp-b").value.trim();
+  if (!ta||!tb) { alert("Both texts required."); return; }
+  const r = await apiCall("POST","/api/compare",{text_a:ta,text_b:tb});
+  if (!r||r.error) { alert(r?.error||"Failed"); return; }
+  const el = document.getElementById("cmp-result");
+  el.classList.remove("hidden");
+  const verdCol = r.verdict==="B_MORE_SUSPICIOUS"?"var(--err)":r.verdict==="A_MORE_SUSPICIOUS"?"var(--warn)":"var(--ok)";
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:10px">
+      <div class="card-header">▸ COMPARISON VERDICT</div>
+      <div class="card-body" style="text-align:center;padding:16px">
+        <div style="font-size:22px;font-weight:700;color:${verdCol};font-family:var(--mono)">${r.verdict.replace(/_/g," ")}</div>
+        <div style="font-size:11px;color:var(--t2);margin-top:4px">Score delta: <span style="color:${verdCol};font-weight:700">${r.score_delta>0?"+":""}${r.score_delta}</span> · Anomaly delta: ${r.anomaly_delta>0?"+":""}${r.anomaly_delta}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      ${[["A",r.text_a],["B",r.text_b]].map(([lbl,d]) => {
+        const col = d.score>0.7?"var(--err)":d.score>0.4?"var(--warn)":"var(--ok)";
+        return `<div class="card"><div class="card-header">▸ TEXT ${lbl}</div><div class="card-body">
+          <div style="display:flex;gap:10px;margin-bottom:8px">
+            <div class="qs-cell" style="flex:1"><div class="qs-label">SCORE</div><div class="qs-val" style="color:${col}">${Math.round(d.score*100)}%</div></div>
+            <div class="qs-cell" style="flex:1"><div class="qs-label">VERDICT</div><div class="qs-val" style="font-size:11px;color:${col}">${d.verdict}</div></div>
+            <div class="qs-cell" style="flex:1"><div class="qs-label">ANOMALIES</div><div class="qs-val" style="color:var(--t1)">${d.anomalies}</div></div>
+          </div>
+          ${(d.techniques||[]).map(t => `<div style="margin-bottom:3px"><div style="display:flex;justify-content:space-between;font-size:8.5px;font-family:var(--mono)"><span style="color:var(--t2)">${(t.label||t.id).toUpperCase()}</span><span style="color:${t.score>0.4?"var(--warn)":"var(--ac)"}">${Math.round((t.score||0)*100)}%</span></div><div style="height:3px;background:var(--s3);border-radius:1px;margin-top:1px"><div style="width:${Math.round((t.score||0)*100)}%;height:100%;background:${t.score>0.7?"var(--err)":t.score>0.4?"var(--warn)":"var(--ac)"};border-radius:1px"></div></div></div>`).join("")}
+        </div></div>`;
+      }).join("")}
+    </div>
+    ${r.new_codepoints&&r.new_codepoints.length ? `<div class="card"><div class="card-header">▸ NEW CODEPOINTS IN TEXT B</div><div class="card-body"><div style="display:flex;flex-wrap:wrap;gap:5px">${r.new_codepoints.map(cp=>`<span class="badge" style="background:var(--err)15;color:var(--err)">${cp.hex}</span>`).join("")}</div></div></div>` : ""}
+  `;
+}
+
+// ════════════════════════════════════════════════
+// TIMELINE
+// ════════════════════════════════════════════════
+let _timelineCharts = {};
+async function loadTimeline() {
+  const r = await apiCall("GET","/api/timeline");
+  const data = (r||{}).timeline||[];
+  const labels = data.map(d=>d.day?.slice(5)||"—");
+  const totals  = data.map(d=>d.total||0);
+  const threats = data.map(d=>d.threats||0);
+  const scores  = data.map(d=>+(d.avg_score||0)*100);
+
+  function mkChart(id,type,datasets,yLabel){
+    if (_timelineCharts[id]) _timelineCharts[id].destroy();
+    const ctx = document.getElementById(id)?.getContext("2d");
+    if (!ctx) return;
+    _timelineCharts[id] = new Chart(ctx,{type,
+      data:{labels,datasets},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#7aa8d8",font:{size:9},boxWidth:10}}},
+               scales:{x:{ticks:{color:"#3a6090",font:{size:9}},grid:{color:"#162040"}},y:{ticks:{color:"#3a6090",font:{size:9}},grid:{color:"#162040"},title:{display:!!yLabel,text:yLabel,color:"#3a6090",font:{size:9}}}}}
+    });
+  }
+  mkChart("timeline-chart","bar",[{label:"Analyses",data:totals,backgroundColor:"#00ccff44",borderColor:"#00ccff",borderWidth:1.5}]);
+  mkChart("score-chart","line",[{label:"Avg Threat Score %",data:scores,borderColor:"#f0a000",backgroundColor:"#f0a00022",fill:true,tension:.4,pointRadius:3}]);
+  mkChart("threats-chart","bar",[{label:"Threats (HIGH/CRITICAL)",data:threats,backgroundColor:"#e5353544",borderColor:"#e53535",borderWidth:1.5}]);
+}
+
+// ════════════════════════════════════════════════
+// ML TRAINING
+// ════════════════════════════════════════════════
+async function addMLSample() {
+  const text = document.getElementById("ml-text").value.trim();
+  if (!text) { alert("Text required."); return; }
+  const r = await apiCall("POST","/api/ml/sample",{text,label:parseInt(document.getElementById("ml-label").value),technique:document.getElementById("ml-technique").value||null});
+  if (!r||r.error) { alert(r?.error||"Failed"); return; }
+  document.getElementById("ml-text").value = "";
+  const msg = document.getElementById("ml-sample-msg");
+  msg.textContent = "✓ Sample added"; msg.style.color = "var(--ok)";
+  setTimeout(()=>msg.textContent="",2000);
+  loadMLStats();
+}
+
+async function loadMLStats() {
+  const r = await apiCall("GET","/api/ml/stats");
+  if (!r) return;
+  document.getElementById("mls-total").textContent = r.total||0;
+  document.getElementById("mls-stego").textContent = r.stego||0;
+  document.getElementById("mls-clean").textContent = r.clean||0;
+}
+
+async function startMLTraining() {
+  const msg = document.getElementById("ml-train-msg");
+  msg.textContent = "Starting training..."; msg.style.color = "var(--t2)";
+  const r = await apiCall("POST","/api/ml/train");
+  if (!r||r.error) { msg.textContent = r?.error||"Failed"; msg.style.color = "var(--err)"; return; }
+  msg.textContent = "✓ " + r.message + " (Run ID: "+r.run_id.slice(0,8)+")"; msg.style.color = "var(--ok)";
+  let polls = 0;
+  const iv = setInterval(async ()=>{ polls++; loadMLRuns(); if(polls>20) clearInterval(iv); },3000);
+}
+
+async function loadMLRuns() {
+  await loadMLStats();
+  const r = await apiCall("GET","/api/ml/runs");
+  const runs = (r||{}).runs||[];
+  const el = document.getElementById("ml-runs-list");
+  if (!runs.length) { el.innerHTML='<div class="empty-state">No training runs yet</div>'; return; }
+  el.innerHTML = runs.map(run => {
+    const col = run.status==="done"?"var(--ok)":run.status==="failed"?"var(--err)":"var(--ac)";
+    const f1 = run.f1_score!=null ? (run.f1_score*100).toFixed(1)+"%" : "—";
+    const acc = run.accuracy!=null ? (run.accuracy*100).toFixed(1)+"%" : "—";
+    return `<div style="padding:10px 14px;border-bottom:1px solid var(--br);display:flex;align-items:center;gap:10px">
+      <div style="flex:1">
+        <div style="font-size:11px;color:var(--t0);font-family:var(--mono)">${run.id.slice(0,8).toUpperCase()}</div>
+        <div style="font-size:9px;color:var(--t2)">${run.created_at||""} · ${run.n_samples||0} samples</div>
+      </div>
+      <span style="font-size:9px;color:${col};font-family:var(--mono);font-weight:bold">${run.status.toUpperCase()}</span>
+      ${run.status==="done" ? `<div style="text-align:right"><div style="font-size:9px;color:var(--t2)">Acc: <span style="color:var(--ok)">${acc}</span></div><div style="font-size:9px;color:var(--t2)">F1: <span style="color:var(--ac)">${f1}</span></div></div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+// ════════════════════════════════════════════════
+// CASES (COLLABORATION)
+// ════════════════════════════════════════════════
+let _activeCaseId = null, _caseSSE = null;
+async function createCase() {
+  const name = prompt("Case name:");
+  if (!name) return;
+  const r = await apiCall("POST","/api/cases",{name});
+  if (!r||r.error) { alert(r?.error||"Failed"); return; }
+  loadCases();
+}
+
+async function loadCases() {
+  const r = await apiCall("GET","/api/cases");
+  const cases = (r||{}).cases||[];
+  const el = document.getElementById("cases-list");
+  if (!cases.length) { el.innerHTML='<div class="empty-state">No cases yet — create one to start collaborating</div>'; return; }
+  el.innerHTML = cases.map(c => `<div class="card" style="margin-bottom:8px;padding:12px 14px;cursor:pointer" onclick="openCase('${c.id}','${escHtml(c.name||"")}')">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:18px;color:var(--ac)">◫</span>
+      <div style="flex:1">
+        <div style="font-size:13px;color:var(--t0);font-weight:600">${escHtml(c.name||"Untitled")}</div>
+        <div style="font-size:9.5px;color:var(--t2);font-family:var(--mono)">${c.created_at||""} · ${c.analysis_count||0} analyses</div>
+      </div>
+      <span class="badge" style="background:var(--ok)15;color:var(--ok)">${(c.status||"open").toUpperCase()}</span>
+    </div>
+  </div>`).join("");
+}
+
+async function openCase(cid, name) {
+  _activeCaseId = cid;
+  const r = await apiCall("GET","/api/case/"+cid);
+  if (!r||r.error) return;
+  document.getElementById("case-detail").classList.remove("hidden");
+  document.getElementById("case-detail-name").textContent = "▸ " + (r.name||"Case");
+  const body = document.getElementById("case-detail-body");
+  body.innerHTML = `
+    <div style="margin-bottom:10px">
+      <div style="font-size:8.5px;letter-spacing:2px;color:var(--t2);font-family:var(--mono);margin-bottom:6px">LINKED ANALYSES (${(r.analyses||[]).length})</div>
+      ${(r.analyses||[]).map(a => {const col=a.verdict==="HIGH"?"var(--err)":a.verdict==="MEDIUM"?"var(--warn)":"var(--ok)";return `<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--s2);border-radius:5px;margin-bottom:4px"><span style="font-size:11px;font-family:var(--mono);color:var(--t2)">${(a.analysis_id||"").slice(0,8)}</span><span class="badge" style="background:${col}15;color:${col}">${a.verdict||"?"}</span><span style="font-size:11px;color:${col};font-family:var(--mono);font-weight:700">${Math.round((a.final_score||0)*100)}%</span><a href="/api/report/${a.analysis_id}" target="_blank" class="btn btn-success btn-sm" style="margin-left:auto">Report</a></div>`;}).join("") || "<div style='font-size:10px;color:var(--t2)'>No analyses linked yet</div>"}
+    </div>
+    ${CURRENT_ANALYSIS?.analysis_id ? `<button class="btn btn-primary btn-sm" onclick="addCurrentToCase()">+ Add Current Analysis</button>` : ""}
+    <div style="margin-top:10px">
+      <div style="font-size:8.5px;letter-spacing:2px;color:var(--t2);font-family:var(--mono);margin-bottom:6px">COMMENTS (${(r.comments||[]).length})</div>
+      <div id="case-comments">${(r.comments||[]).reverse().map(c=>`<div style="padding:7px 10px;background:var(--s2);border-radius:6px;margin-bottom:5px"><div style="font-size:9px;color:var(--t2);margin-bottom:3px;font-family:var(--mono)">${escHtml(c.user_name||c.user_id?.slice(0,8)||"?")} · ${c.created_at||""}</div><div style="font-size:11px;color:var(--t0)">${escHtml(c.message||"")}</div></div>`).join("") || "<div style='font-size:10px;color:var(--t2)'>No comments yet</div>"}</div>
+    </div>
+  `;
+  // SSE
+  if (_caseSSE) _caseSSE.close();
+  _caseSSE = new EventSource(`/api/events/${cid}?auth=${SESSION?.token||""}`);
+  _caseSSE.addEventListener("comment", e => {
+    const data = JSON.parse(e.data);
+    const el = document.getElementById("case-comments");
+    if (el) el.insertAdjacentHTML("beforebegin",`<div style="padding:7px 10px;background:var(--s2);border-radius:6px;margin-bottom:5px;border-left:2px solid var(--ac)"><div style="font-size:9px;color:var(--t2);margin-bottom:3px;font-family:var(--mono)">${escHtml(data.user_name||"?")} · ${data.created_at||""}</div><div style="font-size:11px;color:var(--t0)">${escHtml(data.message||"")}</div></div>`);
+  });
+  _caseSSE.addEventListener("analysis_added", e => openCase(cid, name));
+}
+
+function closeCaseDetail() {
+  document.getElementById("case-detail").classList.add("hidden");
+  if (_caseSSE) { _caseSSE.close(); _caseSSE = null; }
+  _activeCaseId = null;
+}
+
+async function addCurrentToCase() {
+  if (!_activeCaseId || !CURRENT_ANALYSIS?.analysis_id) return;
+  await apiCall("POST","/api/case/"+_activeCaseId+"/analysis",{analysis_id:CURRENT_ANALYSIS.analysis_id});
+  openCase(_activeCaseId, "");
+}
+
+async function postCaseComment() {
+  if (!_activeCaseId) return;
+  const msg = document.getElementById("case-comment-input").value.trim();
+  if (!msg) return;
+  await apiCall("POST","/api/case/"+_activeCaseId+"/comment",{message:msg});
+  document.getElementById("case-comment-input").value = "";
+}
+
+// ════════════════════════════════════════════════
+// PATCH navigate() to load new pages
+// ════════════════════════════════════════════════
+const _origNav = window.navigate;
+window.navigate = function(page) {
+  _origNav(page);
+  const extraTitles = {batch:"BATCH ANALYSIS",compare:"TEXT COMPARISON",timeline:"ANALYSIS TIMELINE",ml:"ML TRAINING",cases:"COLLABORATIVE CASES"};
+  if (extraTitles[page]) document.getElementById("topbar-title").textContent = extraTitles[page];
+  if (page==="batch")    loadBatchJobs();
+  if (page==="timeline") loadTimeline();
+  if (page==="ml")       loadMLRuns();
+  if (page==="cases")    loadCases();
+};
+
+// ════════════════════════════════════════════════
+// PATCH bootApp to load v2 data
+// ════════════════════════════════════════════════
+const _origBoot = window.bootApp;
+window.bootApp = function() {
+  _origBoot();
+  setTimeout(loadMLStats, 500);
+};
+</script>
+
+<script>
+// ── METHOD SELECTOR ───────────────────────────────────────────
+let _selectedMethod = 'zwj';
+const METHOD_DESCS = {
+  zwj:        'Inserts invisible ZWJ (U+200D)=1 and ZWNJ (U+200C)=0 characters between words. Undetectable to human readers. Requires any Arabic text.',
+  kashida:    'Inserts Arabic Tatweel/Kashida (U+0640) after letters: single=1, double=0. Visually looks like normal calligraphic stretching. Requires 500+ Arabic letters.',
+  diacritics: 'Adds Fatha (U+064E)=1 or Sukun (U+0652)=0 diacritics after Arabic letters. Looks like vowel marks on Quranic-style text. Requires 500+ Arabic letters.',
+  whitespace: 'Replaces spaces with En-space (U+2002)=1 or Thin-space (U+2009)=0. Visually identical but Unicode-distinct. Requires 500+ word gaps (long text).'
+};
+function selectMethod(m) {
+  _selectedMethod = m;
+  ['zwj','kashida','diacritics','whitespace'].forEach(k => {
+    const btn = document.getElementById('meth-'+k);
+    if (!btn) return;
+    if (k===m) { btn.className='btn btn-primary btn-sm'; btn.style.justifyContent='center'; }
+    else        { btn.className='btn btn-ghost btn-sm';  btn.style.justifyContent='center'; }
+  });
+  const desc = document.getElementById('method-desc');
+  if (desc) desc.textContent = METHOD_DESCS[m] || '';
+}
+// Init on load
+window.addEventListener('load', () => setTimeout(()=>selectMethod('zwj'),300));
+
+// Patch doEncrypt to pass method
+const _origDoEncrypt = window.doEncrypt;
+window.doEncrypt = async function() {
+  hideErr('enc-err');
+  const cover  = document.getElementById('enc-cover').value.trim();
+  const secret = document.getElementById('enc-secret').value.trim();
+  const pw     = document.getElementById('enc-pw').value;
+  const keyId  = document.getElementById('enc-keysel').value;
+  if (!cover||!secret) { showErr('enc-err','Fill in both cover text and secret message.'); return; }
+  const body = {cover, secret, method: _selectedMethod};
+  if (keyId==='password') { if(!pw){showErr('enc-err','Enter a password.');return;} body.password=pw; }
+  else { body.key_id=keyId; }
+  const r = await apiCall('POST','/api/encrypt',body);
+  if (!r) return;
+  if (r.error) { showErr('enc-err', r.error); return; }
+  document.getElementById('enc-output').textContent = r.stego_text;
+  const mnames = {zwj:'ZWJ/ZWNJ',kashida:'Kashida',diacritics:'Diacritics',whitespace:'Whitespace'};
+  document.getElementById('enc-info').textContent =
+    `Method: ${mnames[r.method]||r.method||'ZWJ'} · Original: ${r.original_length} chars → Stego: ${r.stego_length} chars (+${r.hidden_bytes} bytes hidden) · AES-256-GCM`;
+  document.getElementById('enc-result').classList.remove('hidden');
+};
+
+// ── LOG EXCEPTION TOGGLE ──────────────────────────────────────
+function toggleLogEx(row) {
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains('log-ex-row')) {
+    next.style.display = next.style.display==='none' ? 'table-row' : 'none';
+  }
+}
+
+// ── PATCH AI PANEL to handle local engine result ──────────────
+const _origRenderAI = window.renderAI;
+window.renderAI = function(ai) {
+  if (!ai) return;
+  // If source is local_engine, add a subtle indicator
+  const isLocal = ai.source === 'local_engine';
+  _origRenderAI(ai);
+  if (isLocal) {
+    const panel = document.getElementById('ai-panel');
+    if (panel) {
+      panel.insertAdjacentHTML('afterbegin',
+        `<div style="font-size:8px;letter-spacing:1.5px;font-family:var(--mono);padding:3px 8px;margin-bottom:6px;background:var(--s3);border-radius:3px;color:var(--t2)">
+          ▸ LOCAL FORENSIC ENGINE (no API key required)
+        </div>`);
+    }
+    const status = document.getElementById('ai-status');
+    if (status) { status.textContent = '✓ Local Engine'; status.style.color = 'var(--ok)'; }
+  }
+};
+
+// ── PATCH renderResults to use local AI immediately ───────────
+const _origRenderResults2 = window.renderResults;
+window.renderResults = function(r, text) {
+  _origRenderResults2(r, text);
+  // If AI result came back with analysis (local engine runs synchronously)
+  if (r.ai && r.ai.overall_assessment) {
+    window.renderAI(r.ai);
+  }
+};
+</script>
+<script>
+// ── PERSISTENCE / DB HEALTH ────────────────────────────────────
+async function loadDBHealth() {
+  const r = await apiCall('GET','/api/db/health');
+  if (!r || r.error) return;
+  const loc  = document.getElementById('s-dbloc');
+  const size = document.getElementById('s-dbsize');
+  const intg = document.getElementById('s-dbint');
+  const bkcnt= document.getElementById('s-dbbk');
+  if (loc)  loc.textContent  = r.data_location || '~/.atsp';
+  if (size) size.textContent = r.db_size_mb != null ? r.db_size_mb + ' MB' : '—';
+  if (intg) {
+    intg.textContent = r.ok ? '✓ OK' : '✗ ' + (r.integrity||'Error');
+    intg.style.color = r.ok ? 'var(--ok)' : 'var(--err)';
+  }
+  const bklist = r.backups_list || [];
+  if (bkcnt) bkcnt.textContent = bklist.length + ' backup(s)' +
+    (bklist[0] ? ' · latest: ' + bklist[0].name : '');
+}
+
+async function createBackup() {
+  const msg = document.getElementById('bk-msg');
+  msg.textContent = 'Creating backup…'; msg.style.color = 'var(--t2)';
+  const r = await apiCall('POST','/api/db/backup');
+  if (r && !r.error) {
+    msg.textContent = '✓ ' + (r.name || 'Backup created');
+    msg.style.color = 'var(--ok)';
+    loadDBHealth();
+  } else {
+    msg.textContent = r?.error || 'Failed';
+    msg.style.color = 'var(--err)';
+  }
+  setTimeout(()=>msg.textContent='', 4000);
+}
+
+async function exportData() {
+  const msg = document.getElementById('bk-msg');
+  msg.textContent = 'Preparing export…'; msg.style.color = 'var(--t2)';
+  try {
+    const resp = await fetch('/api/db/export', {
+      headers:{Authorization:'Bearer '+(SESSION?.token||'')}
+    });
+    if (!resp.ok) throw new Error(await resp.text());
+    const blob = await resp.blob();
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = 'atsp_export_' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg.textContent = '✓ Export downloaded'; msg.style.color = 'var(--ok)';
+  } catch(e) {
+    msg.textContent = 'Export failed: '+e.message; msg.style.color = 'var(--err)';
+  }
+  setTimeout(()=>msg.textContent='', 4000);
+}
+
+// Load DB health when settings page is opened
+const _origNavPersist = window.navigate;
+window.navigate = function(page) {
+  _origNavPersist(page);
+  if (page === 'settings') loadDBHealth();
+};
+
+// ── PATCH bootApp to load health ─────────────────────────────
+const _origBootPersist = window.bootApp;
+window.bootApp = function() {
+  _origBootPersist();
+};
+
+// ── PATCH register to show duplicate errors clearly ───────────
+// (already handled server-side, just ensure UI shows the msg)
+</script>
+<script>
+// ════════════════════════════════════════════════
+// PWA — SERVICE WORKER + INSTALL
+// ════════════════════════════════════════════════
+let _deferredInstall = null;
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then(reg => {
+        console.log('[ATSP] SW registered:', reg.scope);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateBanner();
+            }
+          });
+        });
+      })
+      .catch(err => console.warn('[ATSP] SW registration failed:', err));
+  });
+}
+
+// Capture install prompt (Chrome/Edge/Android)
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _deferredInstall = e;
+  // Show custom prompt after 3 seconds if not already installed
+  setTimeout(() => {
+    if (!window.matchMedia('(display-mode: standalone)').matches) {
+      document.getElementById('install-prompt').style.display = 'block';
+    }
+  }, 3000);
+});
+
+function doInstall() {
+  document.getElementById('install-prompt').style.display = 'none';
+  if (_deferredInstall) {
+    _deferredInstall.prompt();
+    _deferredInstall.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') console.log('[ATSP] App installed');
+      _deferredInstall = null;
+    });
+  }
+}
+
+function dismissInstall() {
+  document.getElementById('install-prompt').style.display = 'none';
+  sessionStorage.setItem('install-dismissed', '1');
+}
+
+// iOS install instructions (Safari doesn't support beforeinstallprompt)
+function showIOSInstall() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone;
+  if (isIOS && !isStandalone && !sessionStorage.getItem('install-dismissed')) {
+    setTimeout(() => {
+      const el = document.getElementById('install-prompt');
+      el.querySelector('.btn.btn-primary').textContent = 'How?';
+      el.querySelector('.btn.btn-primary').onclick = () => {
+        alert('To install on iPhone/iPad:\n1. Tap the Share button (□↑) in Safari\n2. Scroll down and tap "Add to Home Screen"\n3. Tap "Add"');
+      };
+      el.querySelector('div:nth-child(2) div:last-child').textContent =
+        'Tap Share → Add to Home Screen';
+      el.style.display = 'block';
+    }, 3000);
+  }
+}
+window.addEventListener('load', showIOSInstall);
+
+// Installed event
+window.addEventListener('appinstalled', () => {
+  console.log('[ATSP] App installed successfully');
+  document.getElementById('install-prompt').style.display = 'none';
+});
+
+// Update banner
+function showUpdateBanner() {
+  const banner = document.createElement('div');
+  banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:var(--ac);color:var(--bg);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:9999;font-size:12px;font-family:monospace';
+  banner.innerHTML = `<span>🔄 New version available</span><button onclick="window.location.reload(true)" style="padding:4px 12px;background:var(--bg);color:var(--ac);border:none;border-radius:4px;cursor:pointer;font-family:monospace;font-size:11px">Update</button>`;
+  document.body.prepend(banner);
+}
+
+// ════════════════════════════════════════════════
+// THEME COLOR sync for PWA
+// ════════════════════════════════════════════════
+function syncThemeColor() {
+  const col = document.body.classList.contains('light') ? '#eef3fc' : '#040c18';
+  const meta = document.getElementById('theme-meta');
+  if (meta) meta.setAttribute('content', col);
+}
+const _origSetThemePWA = window.setTheme;
+window.setTheme = function(t) {
+  if (_origSetThemePWA) _origSetThemePWA(t);
+  syncThemeColor();
+};
+
+// ════════════════════════════════════════════════
+// DEEP LINK — ?page=xxx on launch
+// ════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  const p = new URLSearchParams(window.location.search).get('page');
+  if (p && SESSION) navigate(p);
+});
+
+// ════════════════════════════════════════════════
+// HAPTIC FEEDBACK on mobile (where supported)
+// ════════════════════════════════════════════════
+function haptic(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern || 30);
+}
+document.addEventListener('click', e => {
+  if (e.target.matches('.btn, .nav-item, button')) haptic(20);
+});
+
+// ════════════════════════════════════════════════
+// MOBILE NAV — show label for active only on small screens
+// ════════════════════════════════════════════════
+function updateMobileNav(page) {
+  if (window.innerWidth > 768) return;
+  document.querySelectorAll('.nav-label').forEach(el => {
+    el.style.display = el.closest('.nav-item.active') ? '' : '';
+  });
+}
+const _origNavPWA = window.navigate;
+window.navigate = function(page) {
+  _origNavPWA(page);
+  updateMobileNav(page);
+  // Update URL without reload for PWA back-button support
+  if (history.replaceState)
+    history.replaceState(null,'','/?page='+page);
+};
+window.addEventListener('popstate', () => {
+  const p = new URLSearchParams(window.location.search).get('page');
+  if (p) _origNavPWA(p);
+});
+</script>
+<script>
+// ════════════════════════════════════════════════
+// ADMIN PANEL
+// ════════════════════════════════════════════════
+let _adminVerdictChart = null;
+
+async function loadAdmin() {
+  const r = await apiCall('GET','/api/admin/stats');
+  if (!r || r.error) {
+    document.getElementById('admin-users-table').innerHTML =
+      `<div class="empty-state" style="color:var(--err)">${r?.error || 'Access denied'}</div>`;
+    return;
+  }
+  document.getElementById('adm-users').textContent    = r.total_users    || 0;
+  document.getElementById('adm-analyses').textContent = r.total_analyses || 0;
+  document.getElementById('adm-encrypts').textContent = r.total_encrypts || 0;
+  document.getElementById('adm-keys').textContent     = r.total_keys     || 0;
+
+  // Verdict chart
+  if (_adminVerdictChart) _adminVerdictChart.destroy();
+  const VCOL = {CLEAN:'#00d888',LOW:'#3a7fdd',MEDIUM:'#f0a000',HIGH:'#e53535',CRITICAL:'#8b0000'};
+  const vd = r.verdicts || [];
+  if (vd.length && document.getElementById('admin-verdict-chart')) {
+    const ctx = document.getElementById('admin-verdict-chart').getContext('2d');
+    _adminVerdictChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: vd.map(v=>v.verdict||'Unknown'),
+        datasets:[{data:vd.map(v=>v.cnt),backgroundColor:vd.map(v=>VCOL[v.verdict]||'#888'),borderWidth:0}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{ticks:{color:'#3a6090',font:{size:10}},grid:{color:'#162040'}},
+          y:{ticks:{color:'#3a6090',font:{size:10}},grid:{color:'#162040'}}
+        }
+      }
+    });
+  }
+
+  // Users table
+  const users = r.recent_users || [];
+  const el = document.getElementById('admin-users-table');
+  if (!users.length) { el.innerHTML = '<div class="empty-state">No users</div>'; return; }
+  el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)">
+    <thead><tr style="background:var(--s3)">
+      ${['EMAIL','NAME','ROLE','CREATED','LAST LOGIN'].map(h=>`<th style="padding:8px 12px;text-align:left;font-size:9px;letter-spacing:1px;color:var(--t2)">${h}</th>`).join('')}
+    </tr></thead>
+    <tbody>
+    ${users.map((u,i)=>{
+      const rolecol = u.role==='admin'?'var(--err)':u.role==='analyst'?'var(--ac)':'var(--t2)';
+      return `<tr style="border-bottom:1px solid var(--br);${i%2?'background:var(--s2)':''}">
+        <td style="padding:7px 12px;color:var(--t1)">${escHtml(u.email||'')}</td>
+        <td style="padding:7px 12px;color:var(--t0);font-weight:600">${escHtml(u.name||'')}</td>
+        <td style="padding:7px 12px"><span class="badge" style="background:${rolecol}15;color:${rolecol}">${(u.role||'analyst').toUpperCase()}</span></td>
+        <td style="padding:7px 12px;color:var(--t2);font-size:9px">${(u.created_at||'').slice(0,10)}</td>
+        <td style="padding:7px 12px;color:var(--t2);font-size:9px">${(u.last_login||'—').slice(0,16)}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+// ════════════════════════════════════════════════
+// SHOW ADMIN NAV IF ADMIN ROLE
+// ════════════════════════════════════════════════
+const _origBootAdmin = window.bootApp;
+window.bootApp = function() {
+  _origBootAdmin();
+  if (SESSION && SESSION.role === 'admin') {
+    const nav = document.getElementById('nav-admin');
+    if (nav) nav.classList.remove('hidden');
+  }
+};
+
+// ════════════════════════════════════════════════
+// PATCH navigate for admin
+// ════════════════════════════════════════════════
+const _origNavAdmin = window.navigate;
+window.navigate = function(page) {
+  _origNavAdmin(page);
+  if (page === 'admin') loadAdmin();
+};
+
+// ════════════════════════════════════════════════
+// PROMOTE FIRST USER TO ADMIN
+// The first registered account is automatically made admin.
+// This runs once and is idempotent.
+// ════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════
+// ONLINE / OFFLINE INDICATOR
+// ════════════════════════════════════════════════
+function updateOnlineStatus() {
+  const topbar = document.getElementById('topbar-title');
+  if (!topbar) return;
+  if (!navigator.onLine) {
+    if (!document.getElementById('offline-banner')) {
+      const b = document.createElement('div');
+      b.id = 'offline-banner';
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#b06000;color:#fff;text-align:center;padding:6px;font-size:11px;font-family:monospace;z-index:9999';
+      b.textContent = '⚠ Offline — using cached version. Data will sync when reconnected.';
+      document.body.prepend(b);
+    }
+  } else {
+    const b = document.getElementById('offline-banner');
+    if (b) b.remove();
+  }
+}
+window.addEventListener('online',  updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+window.addEventListener('load',    updateOnlineStatus);
+
+// ════════════════════════════════════════════════
+// COPY SHARE LINK BUTTON (in topbar on public mode)
+// ════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    // We're on a public URL — add share button
+    const topbar = document.querySelector('.topbar-right');
+    if (topbar) {
+      const shareBtn = document.createElement('button');
+      shareBtn.className = 'icon-btn';
+      shareBtn.title = 'Share this app';
+      shareBtn.textContent = '🔗';
+      shareBtn.onclick = async () => {
+        const url = window.location.origin;
+        if (navigator.share) {
+          await navigator.share({title:'ATSP — Arabic Steganography Platform', url});
+        } else {
+          await navigator.clipboard?.writeText(url);
+          shareBtn.textContent = '✓';
+          setTimeout(() => shareBtn.textContent = '🔗', 2000);
+        }
+      };
+      topbar.prepend(shareBtn);
+    }
+  }
+});
+
+// ════════════════════════════════════════════════
+// ADMIN: auto-promote first registered user
+// ════════════════════════════════════════════════
+// (handled server-side in auth.py — first user gets admin role)
+</script>

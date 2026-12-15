@@ -1,0 +1,11 @@
+# ATSP v3 — Python dependencies
+# Required
+cryptography>=42.0.0
+
+# Recommended (for full features)
+reportlab>=4.0.0        # PDF report export
+scikit-learn>=1.4.0     # ML training interface
+numpy>=1.26.0           # ML feature extraction
+Pillow>=10.0.0          # OCR image processing
+pytesseract>=0.3.10     # Arabic OCR (also needs: apt install tesseract-ocr tesseract-ocr-ara)
+qrcode>=7.4.2           # 2FA QR code generation
