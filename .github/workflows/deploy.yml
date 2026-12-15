@@ -1,12 +1,29 @@
-# ATSP — GitHub Actions: auto-deploy to Railway on push to main
-name: Deploy to Railway
+# ATSP — GitHub Actions: run tests, then auto-deploy to Railway on push to main
+name: Test & Deploy
 
 on:
   push:
     branches: [main]
+  pull_request:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Detection benchmark
+        run: python scripts/evaluate.py --trials 20
+
   deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

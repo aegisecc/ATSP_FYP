@@ -1,4 +1,4 @@
-# ATSP v3 — Arabic Text Steganography Platform
+# ATSP v3.1 — Arabic Text Steganography Platform
 
 8 detection engines · AES-256-GCM · 4 embedding methods · AI forensics · PDF reports · PWA
 
@@ -9,6 +9,7 @@ pip install cryptography
 python3 run.py
 ```
 Opens at http://127.0.0.1:7890 · Demo: test@atsp.ai / password123
+(the demo account is only seeded on localhost — see `ATSP_SEED_DEMO` below)
 
 ## Deployment Options
 
@@ -63,7 +64,67 @@ pip install cryptography reportlab scikit-learn numpy Pillow pytesseract qrcode
 - Logs:      atsp_app/logs/atsp.log
 
 ## Embedding Methods (sample password: demo_password_123)
-- ZWJ/ZWNJ  — any Arabic text
-- Kashida   — 500+ Arabic letters
-- Diacritics — 500+ Arabic letters
-- Whitespace — 500+ word gaps
+Each payload carries 52 bytes of overhead (8 header + 16 salt + 12 nonce + 16 GCM tag), so even a
+1-char secret needs 424 carrier slots (8 per byte). If the cover is too small for the chosen method
+the encrypt call now fails with the exact numbers instead of silently switching to ZWJ.
+
+| Method | One bit per | Rough cover needed for a 20-char secret |
+|---|---|---|
+| ZWJ/ZWNJ | invisible char (spread over words) | any Arabic text |
+| Kashida | Arabic letter | ~580 Arabic letters |
+| Diacritics | Arabic letter | ~580 Arabic letters |
+| Whitespace | word gap | ~580 word gaps |
+
+`app.crypto_module.capacity(cover, method)` returns the max secret size in bytes.
+
+## How detection works
+Eight engines each return a 0–1 score; they are fused with a **noisy-OR**
+(`1 − Π(1 − reliabilityᵢ · scoreᵢ)`), so one confident engine is enough for a HIGH
+verdict while weak heuristics (entropy, script mixing) cannot push clean text past LOW.
+
+The kashida and diacritics engines check **Arabic orthographic rules** that a
+bit-embedding cannot respect, instead of comparing raw frequencies with a fixed corpus:
+
+- *Kashida* — a tatweel can only stretch a join between two connecting letters; one after
+  a non-joining letter (ا د ذ ر ز و ة ى ء), at a word end, or after punctuation is injected.
+- *Diacritics* — no Arabic word starts with sukun; two adjacent letters inside a word
+  never both carry sukun; bare alef never carries sukun; marks never sit on punctuation.
+  Unvocalised and correctly vocalised texts (e.g. Al-Fatiha) both score 0.
+
+## Testing & evaluation
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q                 # 42 tests: detection, crypto, security regressions
+python scripts/evaluate.py          # detection benchmark (TPR / FPR / F1 per method)
+```
+Benchmark at threshold 0.7 (HIGH), 50 docs per set, seed 7:
+
+| Set | Flagged |
+|---|---|
+| clean: unvocalised / +BOM / +RTL marks / +legit kashida / vocalised | 0 / 0 / 0 / 0 / 0 |
+| stego: ZWJ / kashida / diacritics / whitespace | 100% each |
+
+Caveat for the report: the clean corpus is one MSA source plus two vocalised texts,
+and the stego set uses ATSP's own embedders. Add clean texts from other genres with
+`--clean-dir` before quoting a false-positive rate.
+
+## Configuration (environment variables)
+| Variable | Default | Purpose |
+|---|---|---|
+| `HOST`, `PORT` | `127.0.0.1`, `7890` | bind address |
+| `ATSP_DATA_HOME` | `~/.atsp` | database + backups directory |
+| `ATSP_SEED_DEMO` | on for localhost, off for public binds | create `test@atsp.ai` on an empty DB |
+| `ATSP_TRUST_PROXY` | off (on in Dockerfile) | take client IP from `X-Forwarded-For` (only behind a reverse proxy) |
+| `ATSP_REPORTS_DIR`, `ATSP_MODELS_DIR` | under the app folder | generated reports / ML models |
+
+## Security model
+- Passwords: PBKDF2-SHA256 (480k iterations). Sessions: random 256-bit bearer tokens, 72 h.
+- 2FA (TOTP): a correct password only yields a 5-minute, single-use challenge (5 tries);
+  the session is issued after the code is verified. Re-running setup on an enabled
+  account is refused.
+- Access control: analyses and reports are visible to their owner, admins, or — once the
+  owner shares them into a case — case collaborators. System logs are per-user for
+  analysts; backups are admin-only. The first registered (non-demo) user is admin.
+- Request bodies are capped (2 MB JSON, 10 MB OCR); login / register / 2FA are limited to
+  20 requests per minute per IP.
+- Reports escape all user- and LLM-supplied text.
