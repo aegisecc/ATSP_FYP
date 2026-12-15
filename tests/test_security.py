@@ -145,3 +145,13 @@ def test_sse_accepts_query_token(server, client, make_user):
     assert r.status == 200
     assert b"connected" in r.readline()
     r.close()
+
+
+def test_page_traffic_does_not_lock_out_login(client, make_user):
+    # Regression: the strict auth limiter shared the general per-IP bucket, so
+    # ~20 ordinary requests blocked login and 2FA verification for a minute.
+    u = make_user()
+    for _ in range(30):
+        client.json("GET", "/api/stats", token=u["token"])
+    code, _ = client.json("POST", "/api/auth/login", {"email": u["email"], "password": u["password"]})
+    assert code == 200

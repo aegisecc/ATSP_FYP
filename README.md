@@ -56,6 +56,8 @@ python3 run.py --host 0.0.0.0
 ```bash
 pip install cryptography reportlab scikit-learn numpy Pillow pytesseract qrcode
 # Arabic OCR: sudo apt install tesseract-ocr tesseract-ocr-ara
+# Windows: winget install UB-Mannheim.TesseractOCR, then put ara.traineddata (tessdata_fast) in a
+#          folder with eng/osd and point TESSDATA_PREFIX at it (auto-detects the install path)
 ```
 
 ## Data Location
@@ -94,7 +96,8 @@ bit-embedding cannot respect, instead of comparing raw frequencies with a fixed 
 ## Testing & evaluation
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest -q                 # 42 tests: detection, crypto, security regressions
+python -m pytest -q                 # 43 tests: detection, crypto, security regressions
+python scripts/e2e_ui.py           # 17 browser checks (needs: pip install playwright && python -m playwright install chromium)
 python scripts/evaluate.py          # detection benchmark (TPR / FPR / F1 per method)
 ```
 Benchmark at threshold 0.7 (HIGH), 50 docs per set, seed 7:

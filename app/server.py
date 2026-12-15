@@ -41,19 +41,25 @@ from collections import defaultdict
 _RL: dict = defaultdict(list)
 _RL_LOCK  = threading.Lock()
 
-def _rate_limit(ip: str, max_req: int = 60, window: int = 60) -> bool:
-    """Returns True if request is ALLOWED. Blocks >max_req/window per IP."""
+def _rate_limit(ip: str, max_req: int = 60, window: int = 60, bucket: str = "all") -> bool:
+    """Returns True if request is ALLOWED. Blocks >max_req/window per IP per bucket."""
     now = _time.time()
+    key = f"{bucket}:{ip}"
     with _RL_LOCK:
-        _RL[ip] = [t for t in _RL[ip] if now - t < window]
-        if len(_RL[ip]) >= max_req:
+        hits = [t for t in _RL[key] if now - t < window]
+        if not hits and key in _RL:
+            del _RL[key]          # don't keep one entry per IP forever
+        if len(hits) >= max_req:
+            _RL[key] = hits
             return False
-        _RL[ip].append(now)
+        hits.append(now)
+        _RL[key] = hits
     return True
 
 def _strict_rate_limit(ip: str) -> bool:
-    """Strict 20 req/min for auth endpoints (prevent brute-force)."""
-    return _rate_limit(ip, max_req=20, window=60)
+    """Strict 20 req/min for auth endpoints (prevent brute-force).
+    Separate bucket: ordinary page traffic must not lock users out of login/2FA."""
+    return _rate_limit(ip, max_req=20, window=60, bucket="auth")
 
 
 import os as _os

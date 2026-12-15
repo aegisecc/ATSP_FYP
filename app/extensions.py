@@ -180,8 +180,17 @@ def ocr_image(image_bytes: bytes) -> tuple:
     Returns (success, text_or_error).
     """
     try:
+        import os, shutil
         import pytesseract
         from PIL import Image
+        if not shutil.which("tesseract"):
+            # Windows installers don't add Tesseract to PATH by default.
+            for cand in (os.environ.get("TESSERACT_CMD", ""),
+                         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"):
+                if cand and os.path.exists(cand):
+                    pytesseract.pytesseract.tesseract_cmd = cand
+                    break
         img = Image.open(io.BytesIO(image_bytes))
         # Try Arabic first, then fallback to auto
         try:
