@@ -194,9 +194,36 @@ def encrypt_and_embed(secret_msg, cover_text, password, method="zwj"):
     if len(password)<8:        raise ValueError("Password must be at least 8 characters.")
     method  = method if method in EMBED_FNS else "zwj"
     payload = _mkhdr(aes_encrypt(secret_msg, password), method)
+    have, unit = _available(cover_text, method)
+    if have < len(payload) * 8:
+        # Never silently switch channels: the caller asked for a specific
+        # method and the header would otherwise mislabel the payload.
+        raise ValueError(
+            f"Cover text too short for {METHODS[method]}: the encrypted payload needs "
+            f"{len(payload)*8} {unit} but the cover only has {have}. "
+            f"Use a longer cover text, a shorter message, or the ZWJ/ZWNJ method.")
     stego   = EMBED_FNS[method](payload, cover_text)
     log.info("Embedded %d bytes via \'%s\'", len(payload), method)
     return stego, len(payload), method
+
+
+def _available(cover, method):
+    """(number of carrier slots in cover, unit name) for a method."""
+    if method == "kashida":
+        return sum(1 for c in cover if "؀" <= c <= "ۿ" and c != KA), "Arabic letters"
+    if method == "diacritics":
+        clean = re.sub(r"[ً-ٰٟ]", "", cover)
+        return sum(1 for c in clean if "؀" <= c <= "ۿ"), "Arabic letters"
+    if method == "whitespace":
+        return max(len(cover.split(" ")) - 1, 0), "word gaps"
+    return 10**9, "bits"  # ZWJ spreads over any cover
+
+
+def capacity(cover, method="zwj"):
+    """Max secret-message length in bytes (UTF-8) that fits in cover for method."""
+    have, _ = _available(cover, method)
+    overhead = 8 + SALT_LEN + IV_LEN + 16  # header + salt + nonce + GCM tag
+    return max(have // 8 - overhead, 0)
 
 
 def extract_and_decrypt(stego_text, password):

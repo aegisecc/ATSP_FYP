@@ -26,13 +26,33 @@ MSA_BASELINE = {
     "Hamza-Dn": 0.05, "Sup Alef": 0.2,
 }
 
+# Per-engine reliability: the probability that a maxed-out engine really
+# indicates steganography. Combined with a noisy-OR (see aggregate_score), so a
+# single high-confidence engine is enough for a HIGH/CRITICAL verdict, while
+# weak heuristics (entropy, script mixing) can never push clean text past LOW.
 ENGINE_WEIGHTS = {
-    "zw": 0.26, "kashida": 0.18, "diac": 0.12, "uvars": 0.10,
-    "stat": 0.07, "homo": 0.12, "wspc": 0.08, "smix": 0.07,
+    "zw": 0.92, "kashida": 0.88, "diac": 0.88, "uvars": 0.75,
+    "stat": 0.30, "homo": 0.75, "wspc": 0.85, "smix": 0.45,
 }
 
 INV_CPS = frozenset(ZW_MAP.keys())
+BIDI_MARKS = frozenset([0x200E, 0x200F])  # legitimately common in mixed RTL/LTR text
 STRIP_CHARS = frozenset(["\u200B","\u200C","\u200D","\u200E","\u200F","\uFEFF","\u2060","\u0640"])
+
+KASHIDA = "\u0640"
+SUKUN   = "\u0652"
+FATHA   = "\u064e"
+BARE_ALEF = "\u0627"
+# Letters that never join to the following letter, so a tatweel after them
+# can never be produced by legitimate justification.
+NON_JOINING = frozenset("\u0627\u0623\u0625\u0622\u0671\u062F\u0630\u0631\u0632"
+                        "\u0648\u0624\u0629\u0649\u0621")
+# All Arabic combining marks (harakat, tanween, shadda, sukun, dagger alef ...).
+ARABIC_MARKS = frozenset(chr(c) for c in list(range(0x064B, 0x0660)) + [0x0670])
+
+
+def is_arabic_letter(ch: str) -> bool:
+    return is_arabic(ord(ch)) and unicodedata.category(ch) == "Lo"
 
 
 def is_arabic(cp: int) -> bool:
@@ -59,19 +79,28 @@ def bits_to_ascii(bits: str) -> Optional[str]:
 # ── ENGINE 1: ZERO-WIDTH CHARACTER SCANNER ────────────────────
 def engine_zw(text: str) -> Dict:
     anomalies = []
+    strong = bidi = 0
     for i, ch in enumerate(text):
         cp = ord(ch)
+        if cp == 0xFEFF and i == 0:
+            continue  # a leading BOM is a file-encoding artefact, not a payload
         if cp in ZW_MAP:
+            is_bidi = cp in BIDI_MARKS
+            bidi += is_bidi
+            strong += not is_bidi
             anomalies.append({
                 "engine": "zw", "pos": i, "cp": cp,
-                "name": ZW_MAP[cp], "char": repr(ch), "sev": "HIGH",
+                "name": ZW_MAP[cp], "char": repr(ch),
+                "sev": "LOW" if is_bidi else "HIGH",
                 "detail": f"Invisible char U+{cp:04X} at pos {i}"
             })
     # Attempt ZWJ/ZWNJ binary decode
     bits = "".join("1" if c == "\u200D" else "0" if c == "\u200C" else ""
                    for c in text)
     decoded = bits_to_ascii(bits)
-    score = min(len(anomalies) / 3.0, 1.0)
+    # Directional marks are routine in mixed-script text, so they count for
+    # little; joiners / zero-width spaces have no business in Arabic prose.
+    score = min((strong + 0.15 * bidi) / 4.0, 1.0)
     return {
         "id": "zw", "label": "Zero-Width Characters",
         "anomalies": anomalies, "decoded": decoded,
@@ -97,66 +126,157 @@ def engine_kashida(text: str) -> Dict:
     gaps = [positions[i+1] - positions[i] for i in range(len(positions)-1)]
     decoded = bits_to_ascii("".join("1" if g == 1 else "0" for g in gaps)) if len(positions) >= 8 else None
 
+    # Typographically impossible placements: a tatweel only ever stretches the
+    # join between two connecting letters, so one that follows a non-joining
+    # letter, ends a word, or follows a non-letter can only be injected.
+    invalid = set()
+    for p in positions:
+        j = p - 1
+        while j >= 0 and text[j] == KASHIDA:
+            j -= 1
+        k = p + 1
+        while k < len(text) and text[k] == KASHIDA:
+            k += 1
+        prev_ch = text[j] if j >= 0 else ""
+        next_ch = text[k] if k < len(text) else ""
+        if (not prev_ch or not is_arabic_letter(prev_ch) or prev_ch in NON_JOINING
+                or not next_ch or not is_arabic_letter(next_ch)):
+            invalid.add(p)
+
     BASELINE = 0.003
-    score = min((rate / BASELINE) * 0.4, 1.0)
+    # Rate alone is weak evidence (justified headings legitimately stretch
+    # words), so it can raise suspicion only moderately; impossible
+    # placements are what drive a high score.
+    rate_score = min((rate / BASELINE) * 0.08, 0.6)
+    invalid_score = min(len(invalid) / 4.0, 1.0)
+    score = max(rate_score, invalid_score)
     anomalies = [{
         "engine": "kashida", "pos": p, "cp": 0x0640,
-        "name": "Arabic Tatweel", "char": "ـ",
-        "sev": "HIGH" if score > 0.5 else "MEDIUM",
-        "detail": f"Kashida at pos {p}"
+        "name": "Misplaced Tatweel" if p in invalid else "Arabic Tatweel", "char": "ـ",
+        "sev": "HIGH" if p in invalid or score > 0.5 else "MEDIUM",
+        "detail": (f"Kashida at pos {p} where no letter join exists"
+                   if p in invalid else f"Kashida at pos {p}")
     } for p in positions]
 
     return {
         "id": "kashida", "label": "Kashida Embedding",
         "anomalies": anomalies, "decoded": decoded,
         "score": round(score, 4), "count": len(positions),
+        "invalid_count": len(invalid),
         "rate": round(rate * 1000, 3),
-        "detail": (f"{len(positions)} Kashida ({rate*100:.2f}% vs 0.3% baseline)"
+        "detail": (f"{len(positions)} Kashida ({rate*100:.2f}% vs 0.3% baseline), "
+                   f"{len(invalid)} in impossible positions"
                    if positions else "Normal Kashida usage"),
     }
 
 
-# ── ENGINE 3: DIACRITICS FREQUENCY ANALYSIS ───────────────────
+# ── ENGINE 3: DIACRITICS (ORTHOGRAPHIC CONSTRAINT) ANALYSIS ───
+def _diac_letters(text: str):
+    """Yield (letter_pos, letter, [marks], word_index_in_word, is_word_final)."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        ch = text[i]
+        if is_arabic_letter(ch):
+            j, marks = i + 1, []
+            while j < n and (text[j] in ARABIC_MARKS or text[j] == KASHIDA):
+                if text[j] in ARABIC_MARKS:
+                    marks.append(text[j])
+                j += 1
+            out.append([i, ch, marks, j])
+            i = j
+        else:
+            i += 1
+    # word boundaries: a letter starts a word if the previous letter's run
+    # ended before this letter (anything non-letter in between)
+    for k, item in enumerate(out):
+        pos, _, _, end = item
+        starts = k == 0 or out[k - 1][3] != pos
+        ends = k == len(out) - 1 or end != out[k + 1][0]
+        item.append(starts); item.append(ends)
+    return out
+
+
 def engine_diac(text: str) -> Dict:
-    arabic_len = sum(1 for c in text if is_arabic(ord(c)))
-    if arabic_len < 30:
-        return {"id": "diac", "label": "Diacritics Frequency",
-                "score": 0, "anomalies": [], "count": 0, "breakdown": [],
-                "detail": "Insufficient Arabic text (<30 chars)"}
-
+    """
+    Natural Arabic is either unvocalised (almost no diacritics) or vocalised
+    by rules. Embedding bits as Fatha/Sukun on arbitrary letters breaks rules
+    no human writer breaks:
+      * a word never starts with Sukun (no initial consonant cluster);
+      * two adjacent letters inside a word never both carry Sukun
+        (iltiqa' al-sakinayn), except a pausal final letter;
+      * a bare Alef (a long vowel) never carries Sukun;
+      * marks never sit on punctuation or digits.
+    The engine counts those violations instead of comparing raw frequencies
+    against a fixed corpus baseline (which flags every unvocalised text).
+    """
+    letters = _diac_letters(text)
+    n_letters = len(letters)
+    n_words = sum(1 for l in letters if l[4])
     breakdown = []
-    anomalies = []
     for ch, name in DIACRITICS.items():
-        cnt  = text.count(ch)
-        rate = (cnt / arabic_len) * 1000
-        bl   = MSA_BASELINE.get(name, 0.5)
-        z    = (rate - bl) / (bl * 0.15 + 0.01)
-        bad  = abs(z) > 2.5
+        cnt = text.count(ch)
         breakdown.append({"name": name, "char": ch, "count": cnt,
-                           "rate": round(rate,3), "baseline": bl,
-                           "z_score": round(z,3), "anomalous": bad})
-        if bad:
-            for i, c in enumerate(text):
-                if c == ch:
-                    anomalies.append({
-                        "engine": "diac", "pos": i, "cp": ord(ch),
-                        "name": name, "char": ch, "sev": "MEDIUM",
-                        "detail": f"{name} z-score={z:.2f}"
-                    })
-                    if len(anomalies) >= 50:
-                        break
+                          "rate": round(cnt / n_letters * 1000, 3) if n_letters else 0})
+    if n_letters < 30:
+        return {"id": "diac", "label": "Diacritics Analysis",
+                "score": 0, "anomalies": [], "count": 0, "breakdown": breakdown,
+                "detail": "Insufficient Arabic text (<30 letters)"}
 
-    rms = math.sqrt(sum(b["z_score"]**2 for b in breakdown) / len(breakdown))
-    bad_types = [b for b in breakdown if b["anomalous"]]
-    score = min(rms / 6.0, 1.0)
+    anomalies: List[Dict] = []
+
+    def flag(pos, cp, name, detail):
+        if len(anomalies) < 200:
+            anomalies.append({"engine": "diac", "pos": pos, "cp": cp, "name": name,
+                              "char": chr(cp), "sev": "HIGH", "detail": detail})
+
+    violations = 0
+    for k, (pos, ch, marks, end, starts, ends) in enumerate(letters):
+        if SUKUN not in marks:
+            continue
+        if starts and not ends:
+            violations += 1
+            flag(pos, 0x0652, "Word-initial Sukun",
+                 f"Sukun on first letter of a word at pos {pos}")
+        elif ch == BARE_ALEF:
+            violations += 1
+            flag(pos, 0x0652, "Sukun on Alef", f"Sukun on bare Alef at pos {pos}")
+        elif (k > 0 and not starts and not ends and SUKUN in letters[k - 1][2]):
+            violations += 1
+            flag(pos, 0x0652, "Consecutive Sukun",
+                 f"Two adjacent Sukun-bearing letters inside a word at pos {pos}")
+
+    # marks attached to something that is not a letter (punctuation, digits, space)
+    for i, c in enumerate(text):
+        if c in ARABIC_MARKS and i > 0:
+            j = i - 1
+            while j >= 0 and (text[j] in ARABIC_MARKS or text[j] == KASHIDA):
+                j -= 1
+            if j >= 0 and not is_arabic_letter(text[j]):
+                violations += 1
+                flag(i, ord(c), "Orphan diacritic",
+                     f"Diacritic U+{ord(c):04X} on non-letter at pos {i}")
+
+    marks_total = sum(len(l[2]) for l in letters)
+    fs = text.count(FATHA) + text.count(SUKUN)
+    density = marks_total / n_letters
+    fatha_sukun_share = fs / marks_total if marks_total else 0
+
+    viol_rate = violations / max(n_words, 1)
+    score = min(viol_rate * 5.0, 1.0) if violations >= 3 else 0.0
+    # A dense, two-symbol-only vocalisation (no Kasra/Damma at all) is a
+    # secondary signature of binary Fatha/Sukun encoding.
+    if marks_total >= 40 and fatha_sukun_share > 0.97:
+        score = min(score + 0.3, 1.0)
 
     return {
-        "id": "diac", "label": "Diacritics Frequency",
+        "id": "diac", "label": "Diacritics Analysis",
         "score": round(score, 4), "anomalies": anomalies,
-        "breakdown": breakdown, "count": len(bad_types),
-        "detail": (f"{len(bad_types)} anomalous: "
-                   f"{', '.join(b['name'] for b in bad_types)}"
-                   if bad_types else "Within MSA baseline"),
+        "breakdown": breakdown, "count": violations,
+        "density": round(density, 3), "fatha_sukun_share": round(fatha_sukun_share, 3),
+        "detail": (f"{violations} orthographic violation(s) across {n_words} words; "
+                   f"{fatha_sukun_share*100:.0f}% of marks are Fatha/Sukun"
+                   if violations else
+                   ("Unvocalised text" if marks_total < 5 else "Vocalisation follows Arabic rules")),
     }
 
 
@@ -359,8 +479,20 @@ def decode_payloads(text: str, techniques: List[Dict]) -> List[Dict]:
 
 # ── AGGREGATE SCORER ──────────────────────────────────────────
 def aggregate_score(techniques: List[Dict]) -> float:
-    return min(sum(t.get("score", 0) * ENGINE_WEIGHTS.get(t["id"], 0.05)
-                   for t in techniques), 1.0)
+    """
+    Noisy-OR fusion: P(stego) = 1 - prod(1 - reliability_i * score_i).
+
+    The previous weighted *sum* capped any single technique at its weight
+    (e.g. 0.26 for zero-width), so a text carrying hundreds of invisible
+    characters was still classed LOW. Steganography normally uses one
+    channel, so one confident engine must be able to drive the verdict,
+    while independent weak signals still accumulate.
+    """
+    p_clean = 1.0
+    for t in techniques:
+        r = ENGINE_WEIGHTS.get(t["id"], 0.3)
+        p_clean *= 1.0 - r * max(0.0, min(float(t.get("score", 0)), 1.0))
+    return min(max(1.0 - p_clean, 0.0), 1.0)
 
 
 # ── STRIP STEGANOGRAPHY ───────────────────────────────────────
