@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+*.apk
+# generated from ../app and ../static at build time
+app/src/main/assets/static/
+app/build/

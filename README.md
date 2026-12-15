@@ -131,3 +131,20 @@ and the stego set uses ATSP's own embedders. Add clean texts from other genres w
 - Request bodies are capped (2 MB JSON, 10 MB OCR); login / register / 2FA are limited to
   20 requests per minute per IP.
 - Reports escape all user- and LLM-supplied text.
+
+## Android app (standalone, no PC needed)
+`android/` packages the Python backend *inside* an APK with [Chaquopy](https://chaquo.com/chaquopy/)
+and shows the UI in a WebView: the server runs in the app process on `127.0.0.1:7890`, and
+data lives in the app's private storage.
+
+```bash
+cd android
+./gradlew :app:assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk (~45 MB)
+# MIUI/HyperOS blocks `adb install`; push + pm install works (tap Allow on the phone):
+adb push app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/atsp.apk
+adb shell pm install -r /data/local/tmp/atsp.apk
+```
+`../app` and `../static` are copied into the build on every run, so there is one source of
+truth. Extras over the web version: **Share → ATSP** from any app drops text into the analyzer;
+PDF reports and data exports save to Downloads. OCR is not available on the phone (no
+Tesseract binary). Needs JDK 17+, the Android SDK (API 37) and a host Python 3.13 for Chaquopy.

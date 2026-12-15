@@ -64,7 +64,7 @@ def _strict_rate_limit(ip: str) -> bool:
 
 import os as _os
 log = get_logger("atsp.server")
-STATIC_DIR  = Path(__file__).parent.parent / "static"
+STATIC_DIR  = Path(_os.environ.get("ATSP_STATIC_DIR") or (Path(__file__).parent.parent / "static"))
 REPORTS_DIR = Path(_os.environ.get("ATSP_REPORTS_DIR",
               str(Path(__file__).parent.parent / "reports")))
 

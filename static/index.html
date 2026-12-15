@@ -2313,10 +2313,18 @@ async function exportData() {
       headers:{Authorization:'Bearer '+(SESSION?.token||'')}
     });
     if (!resp.ok) throw new Error(await resp.text());
+    const fname = 'atsp_export_' + new Date().toISOString().slice(0,10) + '.json';
+    if (window.AndroidBridge) {
+      // Android app WebView cannot save blob: URLs; hand the text to Java.
+      AndroidBridge.saveText(fname, await resp.text(), 'application/json');
+      msg.textContent = '✓ Saved to Downloads/' + fname; msg.style.color = 'var(--ok)';
+      setTimeout(()=>msg.textContent='', 4000);
+      return;
+    }
     const blob = await resp.blob();
     const a    = document.createElement('a');
     a.href     = URL.createObjectURL(blob);
-    a.download = 'atsp_export_' + new Date().toISOString().slice(0,10) + '.json';
+    a.download = fname;
     a.click();
     URL.revokeObjectURL(a.href);
     msg.textContent = '✓ Export downloaded'; msg.style.color = 'var(--ok)';
