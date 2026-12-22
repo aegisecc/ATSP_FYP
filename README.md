@@ -36,7 +36,7 @@ ngrok http 7890   # gives you a public https:// URL
 3. Set `HOST=0.0.0.0`, `NO_BROWSER=1`, `ATSP_TRUST_PROXY=1` and `ATSP_ADMIN_EMAIL=<your email>`.
 4. In the service settings, set the health check path to `/health`.
 
-Every push to `main` then redeploys automatically.
+Every push to `main` then redeploys automatically, after the GitHub Actions tests pass (Railway's "Wait for CI" setting).
 
 ### Render (free tier)
 1. Push to GitHub → render.com → New Web Service → renders render.yaml
