@@ -1,6 +1,10 @@
 # ATSP v3.1 — Arabic Text Steganography Platform
 
+[![Tests](https://github.com/aegisecc/ATSP_FYP/actions/workflows/deploy.yml/badge.svg)](https://github.com/aegisecc/ATSP_FYP/actions/workflows/deploy.yml) [![Live demo](https://img.shields.io/badge/live_demo-online-00ccff)](https://atsp-production.up.railway.app)
+
 8 detection engines · AES-256-GCM · 4 embedding methods · AI forensics · PDF reports · PWA
+
+![ATSP detection analyzer flagging hidden zero-width characters](docs/screenshots/analyze.png)
 
 **Live demo:** https://atsp-production.up.railway.app (register an account to try it)
 
