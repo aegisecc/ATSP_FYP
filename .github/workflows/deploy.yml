@@ -1,5 +1,7 @@
-# ATSP — GitHub Actions: run tests, then auto-deploy to Railway on push to main
-name: Test & Deploy
+# ATSP — GitHub Actions: run tests on every push and pull request.
+# Deployment is handled by Railway, which is connected to this repo and
+# redeploys automatically on every push to main.
+name: Test
 
 on:
   push:
@@ -20,25 +22,3 @@ jobs:
         run: python -m pytest -q
       - name: Detection benchmark
         run: python scripts/evaluate.py --trials 20
-
-  deploy:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    env:
-      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-    steps:
-      - name: Skip when no Railway token is configured
-        if: env.RAILWAY_TOKEN == ''
-        run: echo "::notice::RAILWAY_TOKEN secret not set; skipping deploy."
-
-      - uses: actions/checkout@v4
-        if: env.RAILWAY_TOKEN != ''
-
-      - name: Install Railway CLI
-        if: env.RAILWAY_TOKEN != ''
-        run: npm install -g @railway/cli
-
-      - name: Deploy
-        if: env.RAILWAY_TOKEN != ''
-        run: railway up --service atsp

@@ -30,11 +30,13 @@ python3 run.py --host 0.0.0.0 --port 7890
 ngrok http 7890   # gives you a public https:// URL
 ```
 
-### Railway (free, permanent)
-1. Push to GitHub
-2. railway.app → New Project → from GitHub
-3. Add Volume mounted at /root/.atsp
-4. Done — get https://your-app.railway.app
+### Railway (how the live demo runs)
+1. railway.com → New Project → Deploy from GitHub repo. Railway builds the `Dockerfile` automatically.
+2. Add a volume mounted at `/data` and set `ATSP_DATA_HOME=/data`.
+3. Set `HOST=0.0.0.0`, `NO_BROWSER=1`, `ATSP_TRUST_PROXY=1` and `ATSP_ADMIN_EMAIL=<your email>`.
+4. In the service settings, set the health check path to `/health`.
+
+Every push to `main` then redeploys automatically.
 
 ### Render (free tier)
 1. Push to GitHub → render.com → New Web Service → renders render.yaml
