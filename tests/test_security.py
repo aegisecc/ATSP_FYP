@@ -155,3 +155,18 @@ def test_page_traffic_does_not_lock_out_login(client, make_user):
         client.json("GET", "/api/stats", token=u["token"])
     code, _ = client.json("POST", "/api/auth/login", {"email": u["email"], "password": u["password"]})
     assert code == 200
+
+
+def test_admin_email_pins_who_can_become_admin(monkeypatch):
+    from app.auth import initial_role
+    monkeypatch.setenv("ATSP_ADMIN_EMAIL", "Owner@Example.com")
+    assert initial_role("stranger@example.com", 0) == "analyst"  # first, but not the owner
+    assert initial_role("owner@example.com", 5) == "admin"
+    assert initial_role("test@atsp.ai", 0) == "analyst"
+
+
+def test_first_user_is_admin_without_admin_email(monkeypatch):
+    from app.auth import initial_role
+    monkeypatch.delenv("ATSP_ADMIN_EMAIL", raising=False)
+    assert initial_role("first@example.com", 0) == "admin"
+    assert initial_role("second@example.com", 1) == "analyst"

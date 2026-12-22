@@ -1,6 +1,7 @@
 """
 ATSP — Authentication: PBKDF2-SHA256 password hashing + session tokens
 """
+import os
 import hashlib
 import hmac
 import secrets
@@ -76,18 +77,13 @@ def register(email: str, password: str, name: str, ip: str = None) -> Tuple[bool
 
     try:
         pw_hash = hash_password(password)
-        # First real (non-demo) human user becomes admin
-        _is_demo = email.lower().strip() == "test@atsp.ai"
-        if _is_demo:
-            role = "analyst"  # demo account is never admin
-        else:
-            from app.database import _conn as _dbc2
-            _cx = _dbc2()
-            non_demo = _cx.execute(
-                "SELECT COUNT(*) FROM users WHERE email != 'test@atsp.ai' COLLATE NOCASE"
-            ).fetchone()[0]
-            _cx.close()
-            role = "admin" if non_demo == 0 else "analyst"
+        from app.database import _conn as _dbc2
+        _cx = _dbc2()
+        non_demo = _cx.execute(
+            "SELECT COUNT(*) FROM users WHERE email != 'test@atsp.ai' COLLATE NOCASE"
+        ).fetchone()[0]
+        _cx.close()
+        role = initial_role(email, non_demo)
         user  = create_user(email, pw_hash, name, role=role)
         token = create_session(user["id"], ip)
         if role == "admin":
@@ -101,6 +97,22 @@ def register(email: str, password: str, name: str, ip: str = None) -> Tuple[bool
     except Exception as e:
         log.error("Register error for %s: %s", email, e, extra={"ip": ip})
         return False, "Registration failed. Please try again.", None
+
+
+def initial_role(email: str, existing_non_demo_users: int) -> str:
+    """Role for a newly registered account.
+
+    If ATSP_ADMIN_EMAIL is set, only that address can ever become admin, so a
+    stranger cannot claim a fresh public deployment by registering first.
+    Otherwise the first real (non-demo) user becomes admin.
+    """
+    email = email.lower().strip()
+    if email == "test@atsp.ai":
+        return "analyst"  # demo account is never admin
+    admin_email = os.environ.get("ATSP_ADMIN_EMAIL", "").lower().strip()
+    if admin_email:
+        return "admin" if email == admin_email else "analyst"
+    return "admin" if existing_non_demo_users == 0 else "analyst"
 
 
 def login(email: str, password: str, ip: str = None) -> Tuple[bool, str, Optional[dict]]:
