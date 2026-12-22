@@ -2,6 +2,8 @@
 
 8 detection engines · AES-256-GCM · 4 embedding methods · AI forensics · PDF reports · PWA
 
+**Live demo:** https://atsp-production.up.railway.app (register an account to try it)
+
 A forensic-grade web platform for detecting and curating hidden data embedded in Arabic-script text. Built to address a critical gap confirmed by 34 cybersecurity practitioners: existing steganography detection tools score just 2.71/5 in effectiveness on Arabic content, and no published system handles more than two Arabic steganographic channels at once.
 
 ## Tech stack
