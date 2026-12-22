@@ -1,18 +1,14 @@
-# Railway deployment — https://railway.app
-# 1. Push to GitHub
-# 2. New Project → Deploy from GitHub repo → select this repo
-# 3. Railway auto-detects Python and installs requirements.txt
-# 4. Add volume: Settings → Volumes → Mount at /root/.atsp
-# Done — you get a public HTTPS URL
+# Railway deployment: https://railway.com
+# Builds from the Dockerfile (includes Arabic OCR). Data lives on a volume
+# mounted at /data (ATSP_DATA_HOME). Set ATSP_ADMIN_EMAIL on the service.
 
 [build]
-builder = "NIXPACKS"
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
 
 [deploy]
 startCommand = "python3 run.py"
+healthcheckPath = "/health"
+healthcheckTimeout = 120
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
-
-[variables]
-HOST = "0.0.0.0"
-NO_BROWSER = "1"
