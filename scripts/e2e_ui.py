@@ -63,6 +63,14 @@ def main():
             try: urllib.request.urlopen(base + "/health", timeout=1); break
             except Exception: time.sleep(0.2)
 
+        # No built-in demo account any more: register a throwaway user first.
+        E2E_EMAIL, E2E_PASS = "e2e@example.com", "e2e-password-123"
+        urllib.request.urlopen(urllib.request.Request(
+            base + "/api/auth/register", method="POST",
+            headers={"Content-Type": "application/json"},
+            data=json.dumps({"email": E2E_EMAIL, "password": E2E_PASS, "name": "E2E Analyst"}).encode()),
+            timeout=10)
+
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=not args.headed)
             page = browser.new_page()
@@ -76,13 +84,13 @@ def main():
 
             print("auth")
             page.goto(base + "/")
-            page.fill("#inp-email", "test@atsp.ai"); page.fill("#inp-pass", "wrong-password")
+            page.fill("#inp-email", E2E_EMAIL); page.fill("#inp-pass", "wrong-password")
             page.click("#auth-btn")
             page.wait_for_selector("#auth-err:not(.hidden)", timeout=5000)
             check("wrong password shows an error", "Invalid" in page.inner_text("#auth-err"))
-            page.fill("#inp-pass", "password123"); page.click("#auth-btn")
+            page.fill("#inp-pass", E2E_PASS); page.click("#auth-btn")
             page.wait_for_selector("#app-shell", state="visible", timeout=5000)
-            check("demo login reaches the app", page.is_visible("#app-shell"))
+            check("login reaches the app", page.is_visible("#app-shell"))
             token = page.evaluate("JSON.parse(localStorage.getItem('atsp_session')).token")
 
             print("analyze")
@@ -153,7 +161,7 @@ def main():
                 check("2FA enables", False, f"dialogs={dialogs[-2:]} js={js_errors[-2:]}")
                 raise
             page.evaluate("doLogout()")
-            page.fill("#inp-email", "test@atsp.ai"); page.fill("#inp-pass", "password123")
+            page.fill("#inp-email", E2E_EMAIL); page.fill("#inp-pass", E2E_PASS)
             dialog_answers.append("000000")
             page.click("#auth-btn")
             page.wait_for_selector("#auth-err:not(.hidden)", timeout=5000)

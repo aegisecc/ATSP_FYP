@@ -18,8 +18,7 @@ A forensic-grade web platform for detecting and curating hidden data embedded in
 pip install cryptography
 python3 run.py
 ```
-Opens at http://127.0.0.1:7890 · Demo: test@atsp.ai / password123
-(the demo account is only seeded on localhost — see `ATSP_SEED_DEMO` below)
+Opens at http://127.0.0.1:7890. Register an account; the first one (or the one matching `ATSP_ADMIN_EMAIL`) becomes admin.
 
 ## Deployment Options
 
@@ -127,7 +126,6 @@ and the stego set uses ATSP's own embedders. Add clean texts from other genres w
 | `HOST`, `PORT` | `127.0.0.1`, `7890` | bind address |
 | `ATSP_DATA_HOME` | `~/.atsp` | database + backups directory |
 | `ATSP_ADMIN_EMAIL` | unset (first user becomes admin) | only this email can become admin; set it on any public deployment |
-| `ATSP_SEED_DEMO` | on for localhost, off for public binds | create `test@atsp.ai` on an empty DB |
 | `ATSP_TRUST_PROXY` | off (on in Dockerfile) | take client IP from `X-Forwarded-For` (only behind a reverse proxy) |
 | `ATSP_REPORTS_DIR`, `ATSP_MODELS_DIR` | under the app folder | generated reports / ML models |
 

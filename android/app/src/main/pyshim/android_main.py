@@ -33,12 +33,8 @@ def start(files_dir: str, static_dir: str) -> int:
     cleanup_expired_sessions()
     log = setup_logging(DB_PATH, level="INFO")
 
-    conn = _conn()
-    users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    conn.close()
-    if users == 0:
-        from app.auth import register
-        register("test@atsp.ai", "password123", "Demo Analyst")
+    from app.auth import retire_demo_account
+    retire_demo_account()
 
     from app.server import start_server
     last_err = None

@@ -99,6 +99,34 @@ def register(email: str, password: str, name: str, ip: str = None) -> Tuple[bool
         return False, "Registration failed. Please try again.", None
 
 
+LEGACY_DEMO_EMAIL = "test@atsp.ai"
+
+
+def retire_demo_account() -> bool:
+    """Lock the demo login that older versions created with a published password.
+
+    The row is kept (analyses and cases may reference it), but its password is
+    replaced with an unguessable one, it is demoted, and its sessions are ended.
+    Returns True if an account was locked.
+    """
+    from app.database import _conn as _dbc3
+    c = _dbc3()
+    try:
+        row = c.execute("SELECT id FROM users WHERE email=? COLLATE NOCASE",
+                        (LEGACY_DEMO_EMAIL,)).fetchone()
+        if not row:
+            return False
+        uid = row[0]
+        c.execute("UPDATE users SET pw_hash=?, role='analyst', api_key=NULL WHERE id=?",
+                  (hash_password(secrets.token_urlsafe(32)), uid))
+        c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        c.commit()
+        log.warning("Locked legacy demo account %s", LEGACY_DEMO_EMAIL)
+        return True
+    finally:
+        c.close()
+
+
 def initial_role(email: str, existing_non_demo_users: int) -> str:
     """Role for a newly registered account.
 

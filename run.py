@@ -91,17 +91,10 @@ def main():
     log   = setup_logging(DB_PATH, level=level)
     log.info("ATSP v3 starting — host=%s port=%d debug=%s", HOST, PORT, args.debug)
 
-    # Seed demo account (only if no users exist). A well-known password on an
-    # internet-facing instance is an open door, so public binds need an
-    # explicit ATSP_SEED_DEMO=1; ATSP_SEED_DEMO=0 disables it locally too.
-    seed_env = os.environ.get("ATSP_SEED_DEMO", "").lower()
-    seed_demo = seed_env in ("1", "true", "yes") or (not PUBLIC and seed_env not in ("0", "false", "no"))
-    if c.get("users", 0) == 0 and seed_demo:
-        from app.auth import register
-        try:
-            ok, msg, _ = register("test@atsp.ai", "password123", "Demo Analyst")
-            if ok: print(f"  Demo      →  test@atsp.ai / password123")
-        except Exception: pass
+    # Older versions auto-created a demo login with a published password.
+    # Lock it on existing databases so those credentials no longer work.
+    from app.auth import retire_demo_account
+    retire_demo_account()
 
     from app.server import start_server
     server = start_server(HOST, PORT)

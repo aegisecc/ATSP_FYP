@@ -170,3 +170,12 @@ def test_first_user_is_admin_without_admin_email(monkeypatch):
     monkeypatch.delenv("ATSP_ADMIN_EMAIL", raising=False)
     assert initial_role("first@example.com", 0) == "admin"
     assert initial_role("second@example.com", 1) == "analyst"
+
+
+def test_legacy_demo_account_is_locked(client, make_user):
+    from app.auth import register, login, retire_demo_account
+    ok, _, _ = register("test@atsp.ai", "password123", "Legacy Demo")
+    assert ok
+    assert login("test@atsp.ai", "password123")[0]
+    assert retire_demo_account() is True
+    assert not login("test@atsp.ai", "password123")[0]
