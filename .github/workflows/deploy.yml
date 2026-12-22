@@ -25,13 +25,20 @@ jobs:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
+      - name: Skip when no Railway token is configured
+        if: env.RAILWAY_TOKEN == ''
+        run: echo "::notice::RAILWAY_TOKEN secret not set; skipping deploy."
+
       - uses: actions/checkout@v4
+        if: env.RAILWAY_TOKEN != ''
 
       - name: Install Railway CLI
+        if: env.RAILWAY_TOKEN != ''
         run: npm install -g @railway/cli
 
       - name: Deploy
+        if: env.RAILWAY_TOKEN != ''
         run: railway up --service atsp
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}

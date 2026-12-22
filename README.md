@@ -2,6 +2,16 @@
 
 8 detection engines · AES-256-GCM · 4 embedding methods · AI forensics · PDF reports · PWA
 
+A forensic-grade web platform for detecting and curating hidden data embedded in Arabic-script text. Built to address a critical gap confirmed by 34 cybersecurity practitioners: existing steganography detection tools score just 2.71/5 in effectiveness on Arabic content, and no published system handles more than two Arabic steganographic channels at once.
+
+## Tech stack
+ * **Backend:** Python 3.12 Standard Library HTTP Server (Pure Python, no heavy external web frameworks)
+ * **Database:** SQLite (WAL mode)
+ * **Frontend:** Vanilla JS / Chart.js (Zero-dependency UI)
+ * **ML Core:** scikit-learn / numpy
+ * **Cryptography:** cryptography (PyCA)
+ * **Document Engine:** reportlab
+
 ## Quick Start
 
 ```bash
@@ -148,3 +158,9 @@ adb shell pm install -r /data/local/tmp/atsp.apk
 truth. Extras over the web version: **Share → ATSP** from any app drops text into the analyzer;
 PDF reports and data exports save to Downloads. OCR is not available on the phone (no
 Tesseract binary). Needs JDK 17+, the Android SDK (API 37) and a host Python 3.13 for Chaquopy.
+
+## User study & validation (dissertation)
+ * **Precision:** 100% pass rate across 32 rigorous black-box test cases; zero false positives recorded on clean Modern Standard Arabic prose.
+ * **UX/Usability:** Achieved a mean System Usability Scale (SUS) score of **79.5 (Good–Excellent)**, placing it 11.5 points above the global cybersecurity software average.
+
+*Black-box and SUS figures come from the dissertation evaluation. The automated benchmark above has its own caveat.*
