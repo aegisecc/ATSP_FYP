@@ -179,3 +179,28 @@ def test_legacy_demo_account_is_locked(client, make_user):
     assert login("test@atsp.ai", "password123")[0]
     assert retire_demo_account() is True
     assert not login("test@atsp.ai", "password123")[0]
+
+
+def _raw_get(server, path):
+    """GET without client-side path normalisation (urllib/browsers collapse '..')."""
+    import http.client
+    from urllib.parse import urlparse
+    u = urlparse(server)
+    c = http.client.HTTPConnection(u.hostname, u.port, timeout=10)
+    c.request("GET", path)
+    r = c.getresponse()
+    out = r.status, r.read()
+    c.close()
+    return out
+
+
+def test_icons_route_cannot_read_other_files(server):
+    from app.database import DB_PATH
+    db = DB_PATH.replace("\\", "/")
+    for path in (f"/icons/{db}", f"/icons//{db.lstrip('/')}", "/icons/../../run.py",
+                 "/icons/../index.html", "/icons//etc/passwd", r"/icons/..\..\run.py",
+                 "/icons/%2e%2e/%2e%2e/run.py", "/icons/x/icons/../../run.py", "/icons/"):
+        code, body = _raw_get(server, path)
+        assert code == 404, path
+        assert b"SQLite format" not in body and b"import" not in body
+    assert _raw_get(server, "/icons/icon-192.png")[0] == 200

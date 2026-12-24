@@ -2,6 +2,7 @@
 ATSP — HTTP server with all routes
 """
 import json
+import re
 import threading
 import urllib.parse
 import http.server
@@ -151,6 +152,9 @@ def _ip(h):
 def _qs(h): return urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
 
 
+_ICON_NAME = re.compile(r"[A-Za-z0-9_-]+\.(?:png|svg)")
+
+
 class ATSPHandler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args): log.debug("HTTP %s %s", self.command, self.path)
@@ -175,7 +179,12 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if p == "/favicon.ico":
             self._static(STATIC_DIR/"favicon.ico","image/x-icon"); return
         if p.startswith("/icons/"):
-            fname = p.split("/icons/")[-1]
+            fname = p[len("/icons/"):]
+            # Plain file names only: "..", "/" or "C:" would escape the icons
+            # folder and expose any file on the server, including the database.
+            if not _ICON_NAME.fullmatch(fname):
+                log.warning("Blocked path traversal attempt: %r", p[:200], extra={"ip": ip})
+                _jresp(self, 404, {"error": "File not found."}); return
             ct = "image/svg+xml" if fname.endswith(".svg") else "image/png"
             self._static(STATIC_DIR/"icons"/fname, ct); return
         if p.startswith("/api/report/") and p.endswith("/pdf"):
