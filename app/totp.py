@@ -9,7 +9,7 @@ import time
 import base64
 import secrets
 import io
-from typing import Tuple
+from typing import Optional, Tuple
 
 try:
     import qrcode
@@ -45,13 +45,20 @@ def verify_totp(secret: str, code: str, window: int = 1) -> bool:
     Verify a TOTP code, allowing ±window steps to handle clock skew.
     window=1 means current + previous + next step (±30 seconds).
     """
-    if not code or len(code.strip()) != 6:
-        return False
+    return match_totp(secret, code, window) is not None
+
+
+def match_totp(secret: str, code: str, window: int = 1) -> Optional[int]:
+    """The 30-second step a valid code belongs to (for replay checks), else None."""
+    code = (code or "").strip()
+    if not secret or len(code) != 6 or not (code.isascii() and code.isdigit()):
+        return None
     t = int(time.time() // 30)
-    for delta in range(-window, window + 1):
-        if f"{_hotp(secret, t + delta):06d}" == code.strip():
-            return True
-    return False
+    found = None
+    for step in range(t - window, t + window + 1):
+        if hmac.compare_digest(f"{_hotp(secret, step):06d}", code):
+            found = step
+    return found
 
 
 def get_provisioning_uri(secret: str, email: str, issuer: str = "ATSP") -> str:

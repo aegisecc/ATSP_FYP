@@ -11,6 +11,7 @@ Design:
   - Automatic backups           → ~/.atsp/backups/ (keeps 14)
   - idempotent migrate_db()
 """
+import hashlib
 import os
 import sqlite3
 import threading
@@ -294,6 +295,12 @@ def migrate_db():
         conn.commit()
     except Exception:
         pass
+    # v1: session tokens are stored hashed. Older rows hold the raw token, so
+    # drop them once; everybody signs in again.
+    if conn.execute("PRAGMA user_version").fetchone()[0] < 1:
+        conn.execute("DELETE FROM sessions")
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
     conn.close()
 
 
@@ -305,6 +312,19 @@ def cleanup_expired_sessions() -> int:
         ).rowcount
         conn.commit(); conn.close()
     return n
+
+
+def ping_db() -> bool:
+    """Cheap liveness check for the public /health endpoint."""
+    try:
+        conn = _conn()
+        try:
+            conn.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+        finally:
+            conn.close()
+        return True
+    except Exception:
+        return False
 
 
 def check_integrity() -> Dict:
@@ -416,6 +436,21 @@ def list_users(limit: int = 500) -> List[Dict]:
 
 
 # ── SESSIONS ──────────────────────────────────────────────────
+def _token_hash(token: str) -> str:
+    """Only this hash is stored, so a leaked database contains no usable logins."""
+    return hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
+
+
+def delete_user_sessions(user_id: str, keep_token: str = None) -> int:
+    """End every session of a user, optionally keeping the one making the request."""
+    with _lock:
+        conn = _conn()
+        n = conn.execute("DELETE FROM sessions WHERE user_id=? AND token!=?",
+                         (user_id, _token_hash(keep_token) if keep_token else "")).rowcount
+        conn.commit(); conn.close()
+    return n
+
+
 def create_session(user_id: str, ip: str = None) -> str:
     import secrets
     token = secrets.token_hex(32)
@@ -424,7 +459,7 @@ def create_session(user_id: str, ip: str = None) -> str:
         conn = _conn()
         conn.execute(
             "INSERT INTO sessions (token,user_id,created_at,expires_at,ip) VALUES (?,?,?,?,?)",
-            (token, user_id, now_iso(), exp, ip)
+            (_token_hash(token), user_id, now_iso(), exp, ip)
         )
         conn.execute("UPDATE users SET last_login=? WHERE id=?", (now_iso(), user_id))
         conn.commit(); conn.close()
@@ -436,7 +471,7 @@ def get_session(token: str) -> Optional[Dict]:
     row  = conn.execute(
         "SELECT s.*, u.email,u.name,u.role,u.lang,u.theme,u.api_key,u.totp_enabled "
         "FROM sessions s JOIN users u ON s.user_id=u.id "
-        "WHERE s.token=? AND s.expires_at > datetime('now')", (token,)
+        "WHERE s.token=? AND s.expires_at > datetime('now')", (_token_hash(token),)
     ).fetchone()
     conn.close()
     return dict(row) if row else None
@@ -445,7 +480,7 @@ def get_session(token: str) -> Optional[Dict]:
 def delete_session(token: str):
     with _lock:
         conn = _conn()
-        conn.execute("DELETE FROM sessions WHERE token=?", (token,))
+        conn.execute("DELETE FROM sessions WHERE token=?", (_token_hash(token),))
         conn.commit(); conn.close()
 
 

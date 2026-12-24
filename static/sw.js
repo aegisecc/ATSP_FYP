@@ -1,6 +1,6 @@
 // ATSP Service Worker — v3
 // Caches the shell for offline use; API calls always go to network.
-const CACHE_NAME = 'atsp-v4';
+const CACHE_NAME = 'atsp-v5';
 const SHELL = [
   '/',
   '/manifest.json',

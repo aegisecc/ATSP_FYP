@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Optional, Callable, Dict, Any
 
 from app.logger_setup  import get_logger
-from app.auth          import authenticate, login, logout, register, complete_2fa_login
+from app.auth          import (authenticate, login, logout, register, complete_2fa_login,
+                                change_password)
 from app.engines       import run_analysis
 from app.crypto_module import encrypt_and_embed, extract_and_decrypt, generate_aes_key, jwk_to_password
 from app.database      import (save_analysis, get_analysis, list_analyses,
@@ -21,14 +22,14 @@ from app.database      import (save_analysis, get_analysis, list_analyses,
                                 update_user, get_user_by_id, DB_PATH, _conn as _dc,
                                 backup_db, list_backups, check_integrity,
                                 export_user_data, cleanup_expired_sessions,
-                                list_users, can_view_analysis, owns_analysis)
+                                ping_db, list_users, can_view_analysis, owns_analysis)
 from app.reports       import generate_html_report, save_report
 from app.totp          import generate_secret, verify_totp, get_provisioning_uri, generate_qr_data_url
 from app.batch         import create_batch_job, get_batch_status, list_batch_jobs
 from app.ml_training   import (add_sample, get_sample_stats, start_training,
                                 list_runs, get_run, ml_predict)
 from app.extensions    import (
-    save_alert_settings, get_alert_settings, send_alert, test_alert_email,
+    save_alert_settings, validate_alert_settings, get_alert_settings, send_alert, test_alert_email,
     ocr_image, check_threat_intel,
     sse_subscribe, sse_unsubscribe, sse_broadcast,
     create_case, list_cases, get_case, add_analysis_to_case, post_comment,
@@ -70,21 +71,38 @@ REPORTS_DIR = Path(_os.environ.get("ATSP_REPORTS_DIR",
               str(Path(__file__).parent.parent / "reports")))
 
 
+# The page uses inline scripts and onclick handlers, so 'unsafe-inline' has to stay
+# for now. The policy still blocks foreign scripts, framing, plugins, <base>
+# hijacking and sending data to other sites. The CDN hosts are in connect-src
+# because the service worker fetches (and caches) those files itself.
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/ https://fonts.googleapis.com https://fonts.gstatic.com",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+])
+
 def _sec_headers(h):
-    """Add security headers to every response."""
+    """Security headers; ATSPHandler.end_headers adds them to every response."""
+    h.send_header("Content-Security-Policy", CSP)
     h.send_header("X-Content-Type-Options", "nosniff")
-    h.send_header("X-Frame-Options", "SAMEORIGIN")
-    h.send_header("X-XSS-Protection", "1; mode=block")
-    h.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.send_header("X-Frame-Options", "DENY")
+    h.send_header("Referrer-Policy", "no-referrer")  # report links carry a token in the URL
     h.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    h.send_header("Cross-Origin-Opener-Policy", "same-origin")
+    if TRUST_PROXY and h.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https":
+        h.send_header("Strict-Transport-Security", "max-age=31536000")
+    if h.path.startswith("/api/"):
+        h.send_header("Cache-Control", "no-store")
 
 def _jresp(h, status, data):
     body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
     h.send_response(status)
     h.send_header("Content-Type", "application/json; charset=utf-8")
     h.send_header("Content-Length", str(len(body)))
-    h.send_header("Access-Control-Allow-Origin", "*")
-    _sec_headers(h)
     h.end_headers()
     h.wfile.write(body)
 
@@ -111,13 +129,36 @@ def _clen(h) -> int:
     try:    return max(int(h.headers.get("Content-Length", 0)), 0)
     except (TypeError, ValueError): return -1
 
+class BadRequest(Exception):
+    """Invalid client input; the message is shown to the user."""
+
+# Fields every handler treats as text. Checked in one place so a number, list or
+# null can never reach .strip() or the database.
+_TEXT_FIELDS = ("email", "password", "current", "new", "name", "code", "challenge", "text", "text_a",
+                "text_b", "secret", "cover", "stego", "method", "key_id", "technique",
+                "analysis_id", "message", "lang", "theme", "api_key")
+_SHORT_FIELDS = {"email": 254, "password": 256, "current": 256, "new": 256, "name": 100, "code": 20,
+                 "challenge": 100, "method": 40, "key_id": 100, "technique": 100,
+                 "analysis_id": 100, "lang": 10, "theme": 10, "api_key": 300}
+
 def _rbody(h):
     n = _clen(h)
     if n <= 0: return {}
+    raw = h.rfile.read(n)
     try:
-        d = json.loads(h.rfile.read(n).decode("utf-8"))
-        return d if isinstance(d, dict) else {}
-    except Exception: return {}
+        d = json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise BadRequest("Request body must be valid JSON.") from None
+    if not isinstance(d, dict):
+        raise BadRequest("Request body must be a JSON object.")
+    for k in _TEXT_FIELDS:
+        if k not in d: continue
+        if d[k] is None: del d[k]; continue
+        if not isinstance(d[k], str): raise BadRequest(f"{k} must be text.")
+        if len(d[k]) > _SHORT_FIELDS.get(k, MAX_JSON_BODY): raise BadRequest(f"{k} is too long.")
+        try: d[k].encode("utf-8")
+        except UnicodeEncodeError: raise BadRequest(f"{k} contains invalid characters.") from None
+    return d
 
 def _rbytes(h):
     n = _clen(h)
@@ -157,15 +198,44 @@ _ICON_NAME = re.compile(r"[A-Za-z0-9_-]+\.(?:png|svg)")
 
 class ATSPHandler(http.server.BaseHTTPRequestHandler):
 
-    def log_message(self, fmt, *args): log.debug("HTTP %s %s", self.command, self.path)
+    timeout = 60  # seconds a client may stall a read or write before it is dropped
 
+    def log_message(self, fmt, *args):
+        # Without the query string: report and event links carry the session token there.
+        log.debug("HTTP %s %s", self.command, getattr(self, "path", "").split("?")[0])
+
+    def version_string(self): return "ATSP"
+
+    def end_headers(self):
+        if getattr(self, "path", None) is not None and getattr(self, "headers", None) is not None:
+            _sec_headers(self)
+        super().end_headers()
+
+    # No CORS headers anywhere: the UI is served from this same origin, so other
+    # websites have no reason to read the API.
     def do_OPTIONS(self):
         self.send_response(204)
-        for k,v in [("Access-Control-Allow-Origin","*"),("Access-Control-Allow-Methods","GET,POST,DELETE,OPTIONS"),("Access-Control-Allow-Headers","Content-Type,Authorization")]:
-            self.send_header(k, v)
+        self.send_header("Allow", "GET, POST, DELETE")
         self.end_headers()
 
-    def do_GET(self):
+    def do_GET(self):    self._guarded(self._get)
+    def do_POST(self):   self._guarded(self._post)
+    def do_DELETE(self): self._guarded(self._delete)
+
+    def _guarded(self, fn):
+        """One place that turns errors into responses without leaking internals."""
+        try:
+            fn()
+        except BadRequest as e:
+            _jresp(self, 400, {"error": str(e)})
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
+            self.close_connection = True
+        except Exception:
+            log.error("Unhandled error on %s %s", self.command, self.path.split("?")[0], exc_info=True)
+            self.close_connection = True
+            _jresp(self, 500, {"error": "Internal error."})
+
+    def _get(self):
         p  = self.path.split("?")[0].rstrip("/") or "/"
         ip = _ip(self)
         if not _rate_limit(ip, max_req=200, window=60):
@@ -220,7 +290,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if fn: fn(ip)
         else:  _jresp(self, 404, {"error": "Not found."})
 
-    def do_POST(self):
+    def _post(self):
         p  = self.path.rstrip("/")
         ip = _ip(self)
         n = _clen(self)
@@ -242,6 +312,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
             "/api/auth/login":       self._login,
             "/api/auth/register":    self._register,
             "/api/auth/logout":      self._logout_route,
+            "/api/auth/password":    self._change_password,
             "/api/db/backup":        self._db_backup,
             "/api/auth/2fa/setup":   self._2fa_setup,
             "/api/auth/2fa/verify":  self._2fa_verify,
@@ -265,7 +336,10 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if fn: fn(ip)
         else:  _jresp(self, 404, {"error": "Endpoint not found."})
 
-    def do_DELETE(self):
+    def _delete(self):
+        ip = _ip(self)
+        if not _rate_limit(ip, max_req=100, window=60):
+            _jresp(self, 429, {"error": "Rate limit exceeded. Max 100 requests/minute."}); return
         p = self.path.rstrip("/")
         if p.startswith("/api/keys/"):
             s = _auth(self)
@@ -332,6 +406,15 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if t: logout(t, ip)
         _jresp(self, 200, {"message": "Logged out."})
 
+    def _change_password(self, ip):
+        if not _strict_rate_limit(ip):
+            self._discard_body(); _jresp(self, 429, {"error": "Too many attempts. Wait 60 seconds."}); return
+        s = _auth(self)
+        if not s: return
+        b = _rbody(self)
+        ok, msg = change_password(s["user_id"], b.get("current",""), b.get("new",""), _token(self), ip)
+        _jresp(self, 200 if ok else 400, {"message": msg} if ok else {"error": msg})
+
     def _2fa_setup(self, ip):
         s = _auth(self)
         if not s: return
@@ -371,12 +454,16 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         _jresp(self, 200, {"message": "2FA enabled."})
 
     def _2fa_disable(self, ip):
+        if not _strict_rate_limit(ip):
+            self._discard_body(); _jresp(self, 429, {"error": "Too many attempts. Wait 60 seconds."}); return
         s = _auth(self)
         if not s: return
         b = _rbody(self)
         u = get_user_by_id(s["user_id"])
         if not verify_totp(u.get("totp_secret") or "", str(b.get("code",""))):
+            log.warning("2FA disable rejected", extra={"ip": ip, "user_id": s["user_id"]})
             _jresp(self, 400, {"error": "Invalid code."}); return
+        log.warning("2FA disabled", extra={"ip": ip, "user_id": s["user_id"]})
         update_user(s["user_id"], totp_enabled=0, totp_secret=None)
         _jresp(self, 200, {"message": "2FA disabled."})
 
@@ -458,7 +545,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
             _jresp(self, 200, result)
         except Exception as e:
             log.error("Analysis FAILED — %s", e, exc_info=True, extra={"user_id": s["user_id"]})
-            _jresp(self, 500, {"error": str(e)})
+            _jresp(self, 500, {"error": "Analysis failed."})
 
     def _compare(self, ip):
         s = _auth(self)
@@ -466,8 +553,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         b = _rbody(self)
         ta, tb = b.get("text_a","").strip(), b.get("text_b","").strip()
         if not ta or not tb: _jresp(self, 400, {"error": "text_a and text_b required."}); return
-        try: _jresp(self, 200, compare_texts(ta, tb))
-        except Exception as e: _jresp(self, 500, {"error": str(e)})
+        _jresp(self, 200, compare_texts(ta, tb))
 
     def _ocr(self, ip):
         s = _auth(self)
@@ -563,7 +649,8 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
             _bresp(self, 200, pdf, "application/pdf", f"atsp_report_{aid[:8]}.pdf")
             log.info("PDF report: %s", aid[:8], extra={"user_id": s["user_id"]})
         except Exception as e:
-            _jresp(self, 500, {"error": f"PDF failed: {e}"})
+            log.error("PDF failed: %s", e, exc_info=True, extra={"user_id": s["user_id"]})
+            _jresp(self, 500, {"error": "PDF report could not be created."})
 
     # ── HISTORY / STATS ─────────────────────────────────────
     def _get_history(self, ip):
@@ -617,6 +704,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         s = _auth(self)
         if not s: return
         b = _rbody(self); docs = b.get("documents",[])
+        if not isinstance(docs, list): raise BadRequest("documents must be a list.")
         if not docs: _jresp(self, 400, {"error":"documents list required."}); return
         jid = create_batch_job(s["user_id"], b.get("name",""), [str(d) for d in docs])
         _jresp(self, 202, {"job_id":jid,"queued":len(docs),"message":f"Batch queued ({len(docs)} docs)."})
@@ -638,7 +726,9 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         s = _auth(self)
         if not s: return
         b = _rbody(self)
-        sid = add_sample(s["user_id"], b.get("text",""), int(b.get("label",0)), b.get("technique"))
+        if not b.get("text","").strip(): raise BadRequest("text is required.")
+        if b.get("label", 0) not in (0, 1): raise BadRequest("label must be 0 or 1.")
+        sid = add_sample(s["user_id"], b["text"], int(b.get("label",0)), b.get("technique"))
         _jresp(self, 201, {"id":sid,"message":"Sample added."})
 
     def _ml_train(self, ip):
@@ -721,7 +811,7 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if not s: return
         if not get_case(case_id): _jresp(self, 404, {"error": "Case not found."}); return
         self.send_response(200)
-        for k,v in [("Content-Type","text/event-stream"),("Cache-Control","no-cache"),("Connection","keep-alive"),("Access-Control-Allow-Origin","*")]:
+        for k,v in [("Content-Type","text/event-stream"),("Cache-Control","no-cache"),("Connection","keep-alive")]:
             self.send_header(k, v)
         self.end_headers()
         q = sse_subscribe(case_id)
@@ -746,7 +836,9 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     def _save_alert_settings(self, ip):
         s = _auth(self)
         if not s: return
-        save_alert_settings(s["user_id"], _rbody(self))
+        try: cfg = validate_alert_settings(_rbody(self))
+        except ValueError as e: raise BadRequest(str(e)) from None
+        save_alert_settings(s["user_id"], cfg)
         _jresp(self, 200, {"message":"Alert settings saved."})
 
     def _get_alert_settings(self, ip):
@@ -757,6 +849,8 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     def _test_alert(self, ip):
         s = _auth(self)
         if not s: return
+        if not _rate_limit(s["user_id"], max_req=5, window=300, bucket="mailtest"):
+            _jresp(self, 429, {"error": "Too many test emails. Wait 5 minutes."}); return
         ok, msg = test_alert_email(s["user_id"])
         if ok: _jresp(self, 200, {"message":msg})
         else:  _jresp(self, 400, {"error":msg})
@@ -766,13 +860,16 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
         if not s: return
         b = _rbody(self)
         upd = {k:b[k] for k in ("name","lang","theme","api_key") if k in b}
+        if "name" in upd:
+            upd["name"] = upd["name"].strip()
+            if not 2 <= len(upd["name"]) <= 32: raise BadRequest("Display name must be 2 to 32 characters.")
+        if upd.get("lang", "en") not in ("en", "ar"): raise BadRequest("Unknown language.")
+        if upd.get("theme", "dark") not in ("dark", "light"): raise BadRequest("Unknown theme.")
         if upd:
             try:
                 update_user(s["user_id"], **upd)
             except ValueError as e:
                 _jresp(self, 409, {"error": str(e)}); return
-            except Exception as e:
-                _jresp(self, 500, {"error": str(e)}); return
         log.info("Settings updated — user %s", s["user_id"], extra={"user_id":s["user_id"]})
         _jresp(self, 200, {"message":"Settings saved."})
 
@@ -780,11 +877,10 @@ class ATSPHandler(http.server.BaseHTTPRequestHandler):
     # ── HEALTH CHECK ─────────────────────────────────────────
     def _health_check(self, ip):
         """Public health endpoint for load balancers / uptime monitors."""
-        from app.database import check_integrity
-        h = check_integrity()
-        _jresp(self, 200 if h["ok"] else 503, {
-            "status": "ok" if h["ok"] else "degraded",
-            "db": h["integrity"],
+        ok = ping_db()
+        _jresp(self, 200 if ok else 503, {
+            "status": "ok" if ok else "degraded",
+            "db": "ok" if ok else "unavailable",
             "version": "3.1",
             "uptime": "running"
         })

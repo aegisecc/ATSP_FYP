@@ -125,6 +125,16 @@ def list_runs(limit: int = 20) -> List[Dict]:
 
 
 # ── TRAINING ─────────────────────────────────────────────────
+_train_slot = threading.Lock()
+
+
+def _train_and_release(run_id: str, user_id: str):
+    try:
+        _train(run_id, user_id)
+    finally:
+        _train_slot.release()
+
+
 def start_training(user_id: str) -> Tuple[bool, str, str]:
     """
     Kick off a training run in background.
@@ -136,6 +146,9 @@ def start_training(user_id: str) -> Tuple[bool, str, str]:
     if stats["stego"] < 5 or stats["clean"] < 5:
         return False, "Need at least 5 samples of each class (stego and clean).", ""
 
+    if not _train_slot.acquire(blocking=False):
+        return False, "A training run is already in progress.", ""
+
     run_id = str(uuid.uuid4())
     with _lock:
         conn = _conn()
@@ -145,7 +158,7 @@ def start_training(user_id: str) -> Tuple[bool, str, str]:
         )
         conn.commit()
         conn.close()
-    threading.Thread(target=_train, args=(run_id, user_id), daemon=True).start()
+    threading.Thread(target=_train_and_release, args=(run_id, user_id), daemon=True).start()
     return True, "Training started.", run_id
 
 

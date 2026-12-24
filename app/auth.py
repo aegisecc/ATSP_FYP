@@ -11,7 +11,7 @@ import time
 from typing import Optional, Tuple
 from app.database import (
     create_user, get_user_by_email, create_session,
-    get_session, delete_session, get_user_by_id
+    get_session, delete_session, get_user_by_id, update_user, delete_user_sessions
 )
 from app.logger_setup import get_logger
 
@@ -143,16 +143,81 @@ def initial_role(email: str, existing_non_demo_users: int) -> str:
     return "admin" if existing_non_demo_users == 0 else "analyst"
 
 
+# ── PER-ACCOUNT THROTTLE ─────────────────────────────────────
+# The per-IP limit in server.py does not stop guessing spread over many IPs.
+MAX_FAILURES   = 20
+FAILURE_WINDOW = 15 * 60   # seconds
+_failures: dict = {}
+_fail_lock = threading.Lock()
+
+
+def _recent_failures(key: str) -> list:
+    """Caller holds _fail_lock."""
+    now = time.time()
+    if len(_failures) > 10_000:
+        for k in [k for k, v in _failures.items() if now - v[-1] > FAILURE_WINDOW]:
+            del _failures[k]
+    return [t for t in _failures.get(key, []) if now - t < FAILURE_WINDOW]
+
+
+def _is_locked(key: str) -> bool:
+    with _fail_lock:
+        return len(_recent_failures(key)) >= MAX_FAILURES
+
+
+def _note_failure(key: str):
+    with _fail_lock:
+        _failures[key] = _recent_failures(key) + [time.time()]
+
+
+def _clear_failures(key: str):
+    with _fail_lock:
+        _failures.pop(key, None)
+
+
+_DUMMY_HASH = "00" * PBKDF2_DK_LEN + ":" + "00" * 16
+LOCKED_MSG  = "Too many failed attempts for this account. Try again in 15 minutes."
+
+
+def change_password(user_id: str, current: str, new: str, token: str, ip: str = None) -> Tuple[bool, str]:
+    """Change the password and sign out every other device."""
+    user = get_user_by_id(user_id)
+    key  = (user or {}).get("email", "").lower()
+    if not user or _is_locked(key):
+        return False, LOCKED_MSG
+    if not verify_password(current, user["pw_hash"]):
+        _note_failure(key)
+        log.warning("Password change rejected", extra={"ip": ip, "user_id": user_id})
+        return False, "Current password is incorrect."
+    if len(new) < 8:
+        return False, "Password must be at least 8 characters."
+    if new == current:
+        return False, "Choose a password you are not using now."
+    update_user(user_id, pw_hash=hash_password(new))
+    delete_user_sessions(user_id, keep_token=token)
+    log.warning("Password changed", extra={"ip": ip, "user_id": user_id})
+    return True, "Password changed. Other devices were signed out."
+
+
 def login(email: str, password: str, ip: str = None) -> Tuple[bool, str, Optional[dict]]:
+    email = email.strip().lower()
+    if _is_locked(email):
+        # Same answer whether or not the account exists.
+        log.warning("Login blocked, too many failures: %s", email[:254], extra={"ip": ip})
+        return False, LOCKED_MSG, None
     user = get_user_by_email(email)
     if not user:
+        verify_password(password, _DUMMY_HASH)  # same work, so timing does not reveal accounts
+        _note_failure(email)
         log.warning("Login failed — unknown email: %s", email, extra={"ip": ip})
         return False, "Invalid email or password.", None
 
     if not verify_password(password, user["pw_hash"]):
+        _note_failure(email)
         log.warning("Login failed — wrong password: %s", email, extra={"ip": ip, "user_id": user["id"]})
         return False, "Invalid email or password.", None
 
+    _clear_failures(email)
     if user.get("totp_enabled"):
         # Password alone must NOT yield a session: hand out a short-lived,
         # single-purpose challenge that only /api/auth/2fa/verify accepts.
@@ -179,6 +244,7 @@ CHALLENGE_TTL      = 300   # seconds
 CHALLENGE_ATTEMPTS = 5
 _challenges: dict = {}
 _ch_lock = threading.Lock()
+_last_totp_step: dict = {}   # user id -> step of the last code used to sign in
 
 
 def _new_challenge(user_id: str) -> str:
@@ -192,7 +258,7 @@ def _new_challenge(user_id: str) -> str:
 
 
 def complete_2fa_login(challenge: str, code: str, ip: str = None) -> Tuple[bool, str, Optional[dict]]:
-    from app.totp import verify_totp
+    from app.totp import match_totp
     with _ch_lock:
         ch = _challenges.get(challenge or "")
         if not ch or ch["exp"] < time.time():
@@ -204,7 +270,14 @@ def complete_2fa_login(challenge: str, code: str, ip: str = None) -> Tuple[bool,
             log.warning("2FA challenge locked after too many attempts", extra={"ip": ip, "user_id": ch["user_id"]})
             return False, "Too many invalid codes. Sign in again.", None
     user = get_user_by_id(ch["user_id"])
-    if not user or not user.get("totp_enabled") or not verify_totp(user.get("totp_secret") or "", code):
+    step = match_totp(user.get("totp_secret") or "", code) if user and user.get("totp_enabled") else None
+    with _ch_lock:
+        # A code signs in once: one seen over somebody's shoulder is useless afterwards.
+        if step is not None and step <= _last_totp_step.get(ch["user_id"], 0):
+            step = None
+        if step is not None:
+            _last_totp_step[ch["user_id"]] = step
+    if step is None:
         log.warning("2FA code rejected", extra={"ip": ip, "user_id": ch["user_id"]})
         return False, "Invalid 2FA code. Try again.", None
     with _ch_lock:

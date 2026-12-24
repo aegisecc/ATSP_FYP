@@ -767,7 +767,7 @@ button, .nav-item, .hist-item, .key-item { -webkit-tap-highlight-color: transpar
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <script>
 // ════════════════════════════════════════════════
 // STATE
@@ -1726,6 +1726,15 @@ window.addEventListener("load", () => {
         </div>
       </div>
       <div class="settings-section" style="margin-bottom:14px">
+        <div class="settings-section-title">CHANGE PASSWORD</div>
+        <div class="settings-row"><span class="settings-label">Current Password</span><input id="s-pw-current" type="password" autocomplete="current-password" style="width:220px"/></div>
+        <div class="settings-row"><span class="settings-label">New Password</span><input id="s-pw-new" type="password" autocomplete="new-password" minlength="8" style="width:220px" placeholder="At least 8 characters"/></div>
+        <div style="padding:8px 0;display:flex;gap:8px;align-items:center">
+          <button class="btn btn-ghost btn-sm" onclick="changePassword()">Change Password</button>
+          <span id="pw-msg" role="status" style="font-size:10px;color:var(--t2);font-family:var(--mono)"></span>
+        </div>
+      </div>
+      <div class="settings-section" style="margin-bottom:14px">
         <div class="settings-section-title">EMAIL ALERTS</div>
         <div class="settings-row">
           <span class="settings-label">Enable Alerts</span>
@@ -1831,6 +1840,15 @@ async function disable2FA() {
   document.getElementById("2fa-status").style.color = "var(--t2)";
   document.getElementById("btn-2fa-setup").classList.remove("hidden");
   document.getElementById("btn-2fa-disable").classList.add("hidden");
+}
+async function changePassword() {
+  const cur = document.getElementById("s-pw-current"), nw = document.getElementById("s-pw-new");
+  const msg = document.getElementById("pw-msg");
+  const r = await apiCall("POST", "/api/auth/password", {current: cur.value, new: nw.value});
+  const ok = r && !r.error;
+  msg.textContent = ok ? "✓ " + r.message : "✗ " + (r?.error || "Failed");
+  msg.style.color = ok ? "var(--ok)" : "var(--err)";
+  if (ok) { cur.value = ""; nw.value = ""; }
 }
 function check2FAStatus() {
   if (!SESSION) return;

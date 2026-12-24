@@ -5,7 +5,10 @@ ATSP — Extended modules: Email Alerts, OCR, Threat Intel,
 # ══════════════════════════════════════════════════════════════
 #  EMAIL ALERTS
 # ══════════════════════════════════════════════════════════════
+import ipaddress
+import os
 import smtplib
+import socket
 import ssl
 import json
 import threading
@@ -59,6 +62,58 @@ def _init_alert_tables():
     conn.close()
 
 # _init_alert_tables()  # Table created by database.init_db()
+
+
+SMTP_PORTS   = (25, 465, 587, 2525)
+SMTP_TIMEOUT = 15
+_EMAIL_RE    = re.compile(r"[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+")
+
+
+class _SafeSMTP(smtplib.SMTP):
+    """SMTP client that, on a hosted server, only connects to public addresses.
+
+    Users choose the host name. Without this check a hosted ATSP could be used to
+    probe the provider's internal network. The checked address is the one that is
+    connected to, so a DNS answer that changes in between does not help.
+    """
+    def _get_socket(self, host, port, timeout):
+        hosted = os.environ.get("ATSP_TRUST_PROXY", "").lower() in ("1", "true", "yes")
+        err = None
+        for *_, addr in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+            ip = ipaddress.ip_address(addr[0].split("%")[0])
+            ip = getattr(ip, "ipv4_mapped", None) or ip
+            if hosted and (not ip.is_global or ip.is_multicast):
+                err = OSError("mail server address is not public")
+                continue
+            try:
+                return socket.create_connection((str(ip), port), timeout)
+            except OSError as e:
+                err = e
+        raise err or OSError("mail server not found")
+
+
+def validate_alert_settings(b: dict) -> dict:
+    """Checked copy of the submitted settings; raises ValueError with a user-facing message."""
+    def text(k, limit):
+        v = b.get(k) or ""
+        if not isinstance(v, str) or len(v) > limit or any(ord(c) < 32 for c in v):
+            raise ValueError(f"Invalid {k}.")
+        return v.strip() if k != "smtp_pass" else v
+    out = {k: text(k, 255) for k in ("smtp_host", "smtp_user", "to_email")}
+    if out["to_email"] and not _EMAIL_RE.fullmatch(out["to_email"]):
+        raise ValueError("Invalid alert email address.")
+    out["smtp_pass"] = None if b.get("smtp_pass") is None else text("smtp_pass", 500)
+    try:
+        out["smtp_port"] = int(b.get("smtp_port", 587))
+        out["threshold"] = float(b.get("threshold", 0.7))
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Port and threshold must be numbers.") from None
+    if out["smtp_port"] not in SMTP_PORTS:
+        raise ValueError(f"SMTP port must be one of {', '.join(map(str, SMTP_PORTS))}.")
+    if not 0 <= out["threshold"] <= 1:
+        raise ValueError("Threshold must be between 0 and 1.")
+    out["enabled"] = 1 if b.get("enabled") in (1, True) else 0
+    return out
 
 
 def save_alert_settings(user_id: str, settings: dict):
@@ -132,7 +187,7 @@ View full report: http://127.0.0.1:7890/api/report/{aid}
         msg["Subject"] = subject
         msg.attach(MIMEText(body, "plain"))
         ctx = ssl.create_default_context()
-        with smtplib.SMTP(cfg["smtp_host"], int(cfg["smtp_port"])) as s:
+        with _SafeSMTP(cfg["smtp_host"], int(cfg["smtp_port"]), timeout=SMTP_TIMEOUT) as s:
             s.ehlo(); s.starttls(context=ctx); s.ehlo()
             s.login(cfg["smtp_user"], cfg.get("smtp_pass",""))
             s.sendmail(cfg["smtp_user"], cfg["to_email"], msg.as_string())
@@ -162,18 +217,26 @@ def test_alert_email(user_id: str) -> tuple:
         msg = MIMEText("ATSP alert test — your email alerts are working.", "plain")
         msg["From"] = cfg["smtp_user"]; msg["To"] = cfg["to_email"]; msg["Subject"] = "[ATSP] Test Alert"
         ctx = ssl.create_default_context()
-        with smtplib.SMTP(cfg["smtp_host"], int(cfg["smtp_port"])) as s:
+        with _SafeSMTP(cfg["smtp_host"], int(cfg["smtp_port"]), timeout=SMTP_TIMEOUT) as s:
             s.ehlo(); s.starttls(context=ctx); s.ehlo()
             s.login(cfg["smtp_user"], cfg.get("smtp_pass",""))
             s.sendmail(cfg["smtp_user"], cfg["to_email"], msg.as_string())
         return True, f"Test email sent to {cfg['to_email']}"
+    except smtplib.SMTPAuthenticationError:
+        return False, "The mail server rejected the username or password."
     except Exception as e:
-        return False, str(e)
+        # The raw error would tell the user which internal hosts and ports answer.
+        log.warning("Alert test failed: %s", e, extra={"user_id": user_id})
+        return False, "Could not send the test email. Check the host, port and address."
 
 
 # ══════════════════════════════════════════════════════════════
 #  OCR MODULE
 # ══════════════════════════════════════════════════════════════
+OCR_FORMATS    = ("PNG", "JPEG", "WEBP", "BMP", "TIFF", "GIF")
+OCR_MAX_PIXELS = 40_000_000
+
+
 def ocr_image(image_bytes: bytes) -> tuple:
     """
     Extract Arabic text from an image using Tesseract.
@@ -191,19 +254,27 @@ def ocr_image(image_bytes: bytes) -> tuple:
                 if cand and os.path.exists(cand):
                     pytesseract.pytesseract.tesseract_cmd = cand
                     break
-        img = Image.open(io.BytesIO(image_bytes))
+        try:
+            # Only common formats, and check the size before decoding: a small file
+            # can claim to be a gigantic image and exhaust memory.
+            img = Image.open(io.BytesIO(image_bytes), formats=OCR_FORMATS)
+        except Exception:
+            return False, "Unsupported image. Use PNG, JPEG, WebP, BMP, TIFF or GIF."
+        if img.width * img.height > OCR_MAX_PIXELS:
+            return False, "Image is too large. The limit is 40 megapixels."
         # Try Arabic first, then fallback to auto
         try:
-            text = pytesseract.image_to_string(img, lang="ara+eng", config="--psm 3")
+            text = pytesseract.image_to_string(img, lang="ara+eng", config="--psm 3", timeout=60)
         except Exception:
-            text = pytesseract.image_to_string(img, config="--psm 3")
+            text = pytesseract.image_to_string(img, config="--psm 3", timeout=60)
         if not text.strip():
             return False, "No text detected in image. Ensure the image contains clear Arabic text."
         return True, text.strip()
     except ImportError:
         return False, "pytesseract not installed. Run: pip install pytesseract Pillow"
     except Exception as e:
-        return False, f"OCR failed: {e}"
+        log.error("OCR failed: %s", e)
+        return False, "OCR failed. Try a clearer or smaller image."
 
 
 # ══════════════════════════════════════════════════════════════
@@ -333,7 +404,7 @@ _sse_lock = threading.Lock()
 
 
 def sse_subscribe(case_id: str) -> queue.Queue:
-    q = queue.Queue()
+    q = queue.Queue(maxsize=200)  # a stalled client is dropped, not buffered forever
     with _sse_lock:
         _sse_subscribers.setdefault(case_id, []).append(q)
     return q
